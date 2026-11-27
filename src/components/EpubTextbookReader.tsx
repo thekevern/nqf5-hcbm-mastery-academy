@@ -173,6 +173,7 @@ interface EpubTextbookReaderProps {
   initialBookId?: string;
   initialChapterIdx?: number;
   startInShelf?: boolean;
+  isDarkMode?: boolean;
   returnLessonTitle?: string;
   applicableChapters?: ApplicableBookChapterOption[];
   activeApplicableIdx?: number;
@@ -189,6 +190,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   initialBookId,
   initialChapterIdx,
   startInShelf = false,
+  isDarkMode = false,
   returnLessonTitle,
   applicableChapters = [],
   activeApplicableIdx = 0,
@@ -217,8 +219,12 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
   const [currentPageIdx, setCurrentPageIdx] = useState<number>(0);
 
-  // Full Apple Books / Moon+ Reader Pro Preferences (Defaulting to Editorial Warm Sepia Paper)
-  const [theme, setTheme] = useState<ReaderTheme>('SEPIA');
+  // Full Apple Books / Moon+ Reader Pro Preferences (Syncs with Dark Mode if toggled)
+  const [theme, setTheme] = useState<ReaderTheme>(() => (isDarkMode ? 'NIGHT' : 'SEPIA'));
+
+  useEffect(() => {
+    setTheme(isDarkMode ? 'NIGHT' : 'SEPIA');
+  }, [isDarkMode]);
   const [fontFamily, setFontFamily] = useState<ReaderFontFamily>('SERIF_GEORGIA');
   const [fontSize, setFontSize] = useState<number>(19);
   const [lineHeight, setLineHeight] = useState<number>(1.75);
@@ -744,35 +750,42 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       : 'px-6 sm:px-12 max-w-3xl';
 
   // =========================================================================
-  // MODE 1: STANDALONE 19-BOOK EDITORIAL LIBRARY SHELF
+  // MODE 1: STANDALONE 19-BOOK EDITORIAL LIBRARY SHELF (Supports Full Dark Mode!)
   // =========================================================================
   if (mode === 'SHELF') {
+    const shelfCard = isDarkMode
+      ? 'bg-[#18221E] border-[#2B3B34] text-[#F5F0E6]'
+      : 'bg-[#FFFDF9] border-[#D6CBB5] text-[#141816]';
+    const shelfWell = isDarkMode ? 'bg-[#0D1311] border-[#2B3B34]' : 'bg-[#EBE3D2] border-[#D6CBB5]';
+    const shelfMuted = isDarkMode ? 'text-[#9CA8A1]' : 'text-[#5C574E]';
+    const shelfAccent = isDarkMode ? 'text-[#52D19C]' : 'text-[#0E4D34]';
+
     return (
-      <div className="space-y-5">
-        <div className="bg-[#FFFDF9] border border-[#D6CBB5] rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+      <div className="space-y-4">
+        <div className={`${shelfCard} border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm`}>
           <div>
-            <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#B8731A]">
-              OXFORD & OPENSTAX PRESS • 19 STANDALONE VOLUMES • 569 CHAPTERS
+            <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E5A93C]">
+              19 STANDALONE VOLUMES • 569 CHAPTERS
             </div>
             <h1
               style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-              className="text-2xl font-bold text-[#141816] mt-0.5"
+              className="text-xl font-bold mt-0.5"
             >
-              Standalone Business ePub Library
+              Textbooks
             </h1>
           </div>
           {(onReturnToCourseLesson || onExitReaderToMainMenu) && (
             <button
               onClick={onReturnToCourseLesson || onExitReaderToMainMenu}
-              className="px-4 py-2 rounded-xl bg-[#0E4D34] hover:bg-[#146C48] text-xs font-bold text-[#FFFDF9] flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="px-3 py-1.5 rounded-lg bg-[#0E4D34] hover:bg-[#146C48] text-xs font-bold text-[#FFFDF9] flex items-center gap-1 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Main Menu</span>
+              <span>Course Menu</span>
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {COMPLETE_19_LIBRARY_BOOKS_VAULT.map((book, idx) => {
             const bookPct = getBookOverallProgress(book);
             const completedChaptersCount = book.chapters.filter(
@@ -783,43 +796,43 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               <div
                 key={book.bookId}
                 onClick={() => handleOpenStandaloneBook(book.bookId)}
-                className="bg-[#FFFDF9] border border-[#D6CBB5] hover:border-[#0E4D34] rounded-2xl p-4 flex flex-col justify-between gap-3 cursor-pointer group transition shadow-sm hover:shadow-md"
+                className={`${shelfCard} border hover:border-[#0E4D34] rounded-2xl p-4 flex flex-col justify-between gap-3 cursor-pointer group transition shadow-sm`}
               >
-                <div className="space-y-3">
-                  <div className="flex items-start gap-3.5">
+                <div className="space-y-2.5">
+                  <div className="flex items-start gap-3">
                     {book.coverImageUrl ? (
                       <img
                         src={book.coverImageUrl}
                         alt={book.title}
-                        className="w-16 h-24 object-cover rounded-lg border border-[#D6CBB5] shrink-0 bg-[#EBE3D2] shadow-sm"
+                        className={`w-14 h-20 object-cover rounded-lg border ${shelfWell} shrink-0`}
                       />
                     ) : (
-                      <div className="w-16 h-24 rounded-lg bg-[#0E4D34] border border-[#B8731A] flex items-center justify-center text-[#FFFDF9] font-serif text-xs font-bold shrink-0">
+                      <div className="w-14 h-20 rounded-lg bg-[#0E4D34] border border-[#B8731A] flex items-center justify-center text-[#FFFDF9] font-serif text-xs font-bold shrink-0">
                         VOL {idx + 1}
                       </div>
                     )}
                     <div className="min-w-0 space-y-1">
-                      <span className="inline-block px-2 py-0.5 rounded bg-[#EBE3D2] border border-[#D6CBB5] text-[10px] font-mono font-bold text-[#0E4D34]">
+                      <span className={`inline-block px-2 py-0.5 rounded border ${shelfWell} text-[10px] font-mono font-bold ${shelfAccent}`}>
                         Modules: {book.relatedModuleIds.join(', ')}
                       </span>
                       <h2
                         style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                        className="text-sm font-bold text-[#141816] group-hover:text-[#0E4D34] leading-snug line-clamp-2"
+                        className="text-sm font-bold leading-snug line-clamp-2"
                       >
                         {book.title}
                       </h2>
-                      <p className="text-[11px] text-[#5C574E] line-clamp-1">{book.authors}</p>
+                      <p className={`text-[11px] ${shelfMuted} line-clamp-1`}>{book.authors}</p>
                     </div>
                   </div>
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-[11px] font-mono">
-                      <span className="text-[#5C574E]">
-                        {completedChaptersCount}/{book.chapters.length} Chapters Read
+                      <span className={shelfMuted}>
+                        {completedChaptersCount}/{book.chapters.length} Chapters
                       </span>
-                      <span className="text-[#0E4D34] font-bold">{bookPct}%</span>
+                      <span className={`${shelfAccent} font-bold`}>{bookPct}%</span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-[#EBE3D2] overflow-hidden">
+                    <div className={`h-1.5 w-full rounded-full ${shelfWell} overflow-hidden`}>
                       <div
                         className="h-full bg-[#0E4D34] transition-all"
                         style={{ width: `${bookPct}%` }}
@@ -828,11 +841,11 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-[#EBE3D2] flex items-center justify-between text-xs">
-                  <span className="font-mono text-[11px] text-[#5C574E]">
+                <div className={`pt-2 border-t ${isDarkMode ? 'border-[#2B3B34]' : 'border-[#EBE3D2]'} flex items-center justify-between text-xs`}>
+                  <span className={`font-mono text-[10px] ${shelfMuted}`}>
                     {book.totalImages} Figures • {book.videoLinks.length} Videos
                   </span>
-                  <span className="px-3 py-1.5 rounded-lg bg-[#0E4D34] group-hover:bg-[#146C48] text-[#FFFDF9] font-bold flex items-center gap-1 shadow-sm">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#0E4D34] text-[#FFFDF9] text-[11px] font-bold flex items-center gap-1">
                     <BookOpen className="w-3 h-3" />
                     <span>Open ePub</span>
                   </span>
@@ -950,7 +963,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
         key={idx}
         onClick={(e) => e.stopPropagation()}
         style={{ marginBottom: `${paraSpacing}px` }}
-        className={`group relative rounded-lg transition ${
+        className={`group relative rounded-lg transition max-w-full overflow-hidden break-words ${
           isSpoken
             ? 'ring-2 ring-[#0E4D34] bg-[#0E4D34]/10 p-3'
             : hl
@@ -958,7 +971,9 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             : ''
         }`}
       >
-        <p className={textAlignJustify ? 'text-justify' : 'text-left'}>{node.text}</p>
+        <p className={`${textAlignJustify ? 'text-justify' : 'text-left'} break-words overflow-wrap-anywhere`}>
+          {node.text}
+        </p>
 
         {/* Inline Highlight / Note action pills */}
         <div className="mt-1.5 flex items-center gap-1.5 opacity-70 group-hover:opacity-100 font-sans text-[11px]">
@@ -1025,8 +1040,9 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     <div
       style={{
         filter: `brightness(${brightnessPercent}%) sepia(${warmthPercent}%)`,
+        touchAction: 'pan-y',
       }}
-      className={`fixed inset-0 z-50 ${t.bg} ${t.text} flex flex-col overflow-hidden select-none`}
+      className={`fixed inset-0 z-50 w-screen max-w-full ${t.bg} ${t.text} flex flex-col overflow-hidden overflow-x-hidden select-none`}
     >
       {/* Figure Lightbox Modal */}
       {zoomedImage && (
@@ -1791,8 +1807,9 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             fontFamily: fontStackMap[fontFamily],
             fontSize: `${fontSize}px`,
             lineHeight,
+            touchAction: 'pan-y',
           }}
-          className={`flex-1 overflow-y-auto py-6 mx-auto w-full ${
+          className={`flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-hidden py-6 mx-auto w-full break-words ${
             flowMode === 'PAGINATED_2PAGE_SPREAD' ? 'px-6 max-w-6xl' : marginClass
           }`}
         >
