@@ -555,7 +555,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             </button>
 
             {/* Per-Chapter & Per-Book Progress Badges */}
-            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#121022] border border-[#2C2850] text-[11px] font-mono">
+            <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#121022] border border-[#2C2850] text-[11px] font-mono shrink-0 whitespace-nowrap">
               <span className="text-[#6EE7B0] font-bold">Ch: {storedChapterPercent}%</span>
               <span className="text-[#9A96B8]">|</span>
               <span className="text-[#9A82FF] font-bold">Book: {currentBookOverallPercent}%</span>
@@ -564,7 +564,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
           {/* CROSS-BOOK APPLICABLE CHAPTER SWITCHER (< Prev Book Ch | Next Book Ch >) */}
           {applicableChapters.length > 1 && onStepApplicableChapter && (
-            <div className="flex items-center gap-1 bg-[#121022] border border-[#2C2850] rounded-xl p-1 shrink-0">
+            <div className="flex items-center gap-1 bg-[#121022] border border-[#2C2850] rounded-xl p-1 shrink-0 whitespace-nowrap">
               <button
                 onClick={() => {
                   const prevIdx =
