@@ -398,34 +398,34 @@ export const MemoryPalaceCanvas: React.FC<MemoryPalaceCanvasProps> = ({
                         onClick={() => setActiveScenarioTab('STREET')}
                         className={`py-1.5 px-2 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                           activeScenarioTab === 'STREET'
-                            ? 'bg-amber-500 text-slate-950'
+                            ? 'bg-indigo-500 text-white'
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
                         <Store className="w-3 h-3 shrink-0" />
-                        <span className="truncate">1. Street</span>
+                        <span className="truncate">1. Plain English</span>
                       </button>
                       <button
                         onClick={() => setActiveScenarioTab('FIELD_OPS')}
                         className={`py-1.5 px-2 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                           activeScenarioTab === 'FIELD_OPS'
-                            ? 'bg-sky-400 text-slate-950'
+                            ? 'bg-sky-500 text-slate-950'
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
                         <Wrench className="w-3 h-3 shrink-0" />
-                        <span className="truncate">2. Field Ops</span>
+                        <span className="truncate">2. Mechanics</span>
                       </button>
                       <button
                         onClick={() => setActiveScenarioTab('BOARDROOM')}
                         className={`py-1.5 px-2 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                           activeScenarioTab === 'BOARDROOM'
-                            ? 'bg-emerald-400 text-slate-950'
+                            ? 'bg-emerald-500 text-slate-950'
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
                         <Building2 className="w-3 h-3 shrink-0" />
-                        <span className="truncate">3. Corporate</span>
+                        <span className="truncate">3. Exam Mastery</span>
                       </button>
                     </div>
 

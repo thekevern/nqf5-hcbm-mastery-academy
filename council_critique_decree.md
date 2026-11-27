@@ -126,3 +126,63 @@ flowchart TD
 * **Arnold Schwarzenegger (Vitality Council):** *"No fake reps! You don't get the 24-hour badge without doing the heavy mental lift after deep delta-wave sleep."*
 
 `[SEALED BY THE PLENARY GRAND ASSEMBLY: MARCUS AURELIUS • ELON MUSK • STEVE JOBS • ARNOLD SCHWARZENEGGER]`
+
+
+---
+
+## SECTION VI: STEVE JOBS & ELON MUSK MINIMALIST UI OVERHAUL DECREE ("KILL THE TOOLBAR SOUP")
+
+`[CONVENING: EMERGENCY DESIGN & ERGONOMICS STRIKE — STEVE JOBS • ELON MUSK • JOHN CARMACK • GENERAL MATTIS]`
+
+### 1. Steve Jobs's Indictment of the Header & Menu Clutter
+> *"Look at the top of that screen. You stacked FOUR separate horizontal bars on top of each other—18 buttons, dropdowns, time-travel clocks, storage percentages, SAQA IDs, and all-caps psychology citations (`STAGE 1: PRODUCTIVE FAILURE & PRETESTING EFFECT (KAPUR, 2008)`)! And then you hid the actual classes behind a hamburger button! When Kevern sits down to study, he shouldn't have to decode an airliner cockpit. He needs to look at the screen for **half a second** and know:*
+> 1. ***Where am I in the course?*** *(Permanent, clean Left Sidebar showing Modules 1–10 and the Classes/Units inside the active module).*
+> 2. ***What is this class teaching me?*** *(Main stage opens directly into **The Class**—plain-English stories, full interactive lecture, audio teacher, and visual memory palace in one clean, breathable layout).*
+> 3. ***Have I actually retained it after 24 hours?*** *(One clear status pill: `To Learn` $\to$ `Learned Today (24h Lock)` $\to$ `Retained ✓`).*
+> *Delete 80% of the chrome. One thin top bar. One clean class sidebar. One focused main stage. Zero all-caps psychology jargon in the UI labels!"*
+
+### 2. The 5 Rules of the Minimalist Redesign
+1. **One Single 56px Top Bar (Zero Multi-Row Ribbons):**
+   * **Left:** App Title + Overall Course Progress (`X / 76 Classes Retained`).
+   * **Center-Right:** A single 3-item segmented control: **`The Class`** | **`Textbooks & Law Vault`** | **`24h Recall Queue`**.
+   * **Far-Right:** Live **`Cloud Sync ✓`** indicator + **`iPhone QR`** button + a single **`Settings / Tools (⚙)`** popover (housing the Institution Filter, Time-Travel Gate Simulator, and 6-Minute Blackout Rest timer so they never clutter the main bar).
+2. **Permanent Left Class Sidebar (`280px` on desktop, collapsible on mobile):**
+   * Clean module selector (`Module 1` to `Module 10`) at the top of the sidebar.
+   * Immediate vertical list of every **Class (Unit)** in that module (`1.1`, `1.2`, `1.3`...) with a single color-coded status dot (`Grey` = Unstarted, `Amber` = Learned Today / Waiting for 24h Sleep Check, `Emerald Check` = 24h Post-Sleep Retained).
+3. **Human-Readable 5-Tab Class Flow (Zero Academic Citation Noise in Tab Titles):**
+   * Inside any Class, the learner moves effortlessly across 5 crystal-clear tabs:
+     1. **`1. The Class`** *(The complete lesson: 2-Host Audio Teacher at the top, the 3 Real-World Stories [Street, Field Ops, Boardroom], the Complete Textbook Breakdown & Comparison Tables, and the Exam Rubric).*
+     2. **`2. Memory Palace`** *(The full-width Illustrated Cinematic Pan-and-Zoom Memory Palace Canvas with glowing stations and 24h Blind-Recall toggle).*
+     3. **`3. Practice Lab`** *(Interactive live calculators for Accounting, VAT, Break-Even, Law, Project Management, Stats, and Economics).*
+     4. **`4. Explain It (Mic)`** *(30-second spoken or typed plain-English explanation check).*
+     5. **`5. 24h Retention Test`** *(Confidence-betting checkpoint quiz & 24-hour post-sleep cold-recall audit + Red-Vault repair).*
+4. **Glanceable Status Banner at the Top of Every Class:**
+   * A single clean status bar telling you in plain English what to do next (e.g., *"Step 1 of 3: Read or listen to The Class & walk the 5 Memory Palace stations"* $\to$ *"Step 2: Pass the 2-minute check"* $\to$ *"Locked for 24h sleep consolidation — come back tomorrow to verify permanent retention"*).
+5. **Automatic Cross-Device Cloud Sync (PC $\leftrightarrow$ iPhone):**
+   * Seamless cloud synchronization so progress on PC and iPhone stays identical on Render (`*.onrender.com`).
+
+
+---
+
+## SECTION V: PHASE 3 COUNCIL DECREE — THE `TRIG`-INSPIRED HOME PAGE, 228-LESSON PURE EDUCATIONAL ENGINE & IN-APP EPUB OVERHAUL
+
+Following a comprehensive forensic inspection of the **Trig** PWA (`https://ward-o5zn.onrender.com/start.html` and `/index.html`) and Kevern's direct instructions, the Plenary Grand Assembly (Steve Jobs, Elon Musk, John Carmack, Christopher Hitchens, and Marcus Aurelius) enacted six architectural upgrades across **LOCUS**:
+
+1. **Trig-Inspired Visual Palette & 100% Solid Opaque Surfaces:**
+   * Adopted Trig's exact high-contrast dark-first (`--bg: #121022`, `--card: #1C1933`, `--line: #2C2850`, `--brand: #6D4AFF` / `#9A82FF`, `--ok: #6EE7B0`, `--warn: #F5C75B`, `--bad: #FF8A8F`) and Daylight (`#F6F5F9` / `#FFFFFF` / `#1B1830`) design tokens.
+   * Removed all transparent header and sidebar classes (`bg-slate-900/70`, `bg-slate-950/95`, `backdrop-blur`). The top navigation bar, left drawer, and cards are now 100% solid opaque.
+2. **Trig-Inspired Home Page (`start.html` Architecture):**
+   * Added a dedicated **`Home`** landing dashboard featuring:
+     * **`STUDYING AS` Segmented Control** (`Guided Lesson & Textbook Reader` vs. `Exam Prep, Calculators & 24h Recall`);
+     * **`#6D4AFF` Continue Hero Card** with one-tap `Resume Lesson` and `Open ePub Chapter` buttons;
+     * **3-Button Primary Action Row** (`Open Lesson Classroom (228 Lessons)`, `ePub Textbooks (10)`, `24-Hour Review`);
+     * **2 Rounded Feature Bands** (`ePub Textbook Library` and `24-Hour Retention & Recall Arena`);
+     * **10-Module Collapsible Accordion Directory** (`0 of 30`, `0 of 27`, etc., totaling **228 Granular Lessons**) with instant search across all 228 lessons, formulas, and statutes;
+     * **`?` How to Use LOCUS Modal** with 4 Quick-Start workflow cards and written Q&A answers.
+3. **228-Lesson Pure Educational Engine (Zero Fictional Analogies):**
+   * Expanded the 76 high-level syllabus units into **228 standalone, granular lessons** (`Part A: Core Definitions & Conceptual Foundations`, `Part B: Analytical Models, Statutes & Calculations`, `Part C: Comprehensive Synthesis & Exam Mastery`).
+   * Purged all fictional street/field/boardroom stories. Every lesson now presents crystal-clear, first-principles educational explanations intelligible to any level of intellect, paired with OpenStax + South African NQF Level 5 textbook theory, comparison tables, worked calculations, and statutory anchors.
+4. **In-App ePub E-Book Textbook Reader (`src/components/EpubTextbookReader.tsx`):**
+   * Every one of the 10 prescribed textbooks opens in a multi-chapter **ePub Reader** with a 10-Volume Bookshelf view, collapsible Table of Contents sidebar (all 228 chapters), **Night / Warm Sepia / Daylight** reading themes, **Serif / Sans / Mono** typography, **`A-` / `A+`** font scaling, **Read Chapter Aloud** audio narration, bookmarking, and `← Previous Chapter` / `Next Chapter →` pagination.
+5. **Working 24-Hour Post-Sleep Review & Active Recall Arena (`src/components/RetentionReviewCenter.tsx`):**
+   * Replaced the static Ebbinghaus reference table with a live, interactive **24-Hour Retention Testing Arena** where any of the 228 lessons can be tested immediately with pre-answer Confidence Betting (`33% | 66% | 100%`), updating `X / 228 Retained` and routing high-confidence errors to the Red-Vault.

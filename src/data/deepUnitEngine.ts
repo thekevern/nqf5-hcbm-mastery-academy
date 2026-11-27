@@ -10,6 +10,7 @@ import {
   MasterModuleCatalogueItem,
   SyllabusUnitSummary,
 } from './curriculumCatalog';
+import { EXPANDED_228_NQF5_CATALOGUE } from './expanded220Curriculum';
 import { MODULE_DEEP_LECTURES_PART1 } from './moduleLecturesPart1';
 import { MODULE_DEEP_LECTURES_PART2 } from './moduleLecturesPart2';
 
@@ -25,35 +26,31 @@ function buildCompleteUnitFromSummary(
 ): CurriculumUnit {
   const moduleDeep = ALL_MODULE_DEEP_LECTURES[mod.moduleId];
 
-  // Unit-specific granular breakdown section + Complete Module Master Lecture sections
+  // Lesson-specific comprehensive educational breakdown + Full Module Master Textbook Chapters
   const unitSpecificSection: TextbookBlueprintSection = {
-    heading: `Unit ${summary.unitNumber} Complete Lecture: ${summary.title}`,
+    heading: `Lesson ${summary.unitNumber} Comprehensive Study Guide: ${summary.title}`,
     textbookCitation: `${summary.textbookReference} — ${mod.primaryTextbooks[0]}`,
-    corePrinciple: `In Unit ${summary.unitNumber} (${summary.title}), we examine every operational, statutory, and quantitative detail of ${summary.coreTopics.join(', ')}. First, anchor the concept in real life: ${summary.streetScenarioSummary} Next, see how it scales to technical field operations: ${summary.fieldOpsScenarioSummary} Finally, see how executives govern it in the corporate boardroom: ${summary.boardroomScenarioSummary}`,
+    corePrinciple: `In Lesson ${summary.unitNumber} (${summary.title}), we examine the complete educational theory, statutory rules, and quantitative mechanics of ${summary.coreTopics.join(', ')}. ${summary.streetScenarioSummary} ${summary.fieldOpsScenarioSummary} ${summary.boardroomScenarioSummary}`,
     keyTableOrComparison: {
       headers: [
-        'Sub-Topic / Pillar',
-        'Complete NQF 5 Textbook Definition & Rule',
-        'Applied Real-World Cause & Effect',
-        'Exam Rubric & Method-Mark Focus',
+        'Core Concept / Pillar',
+        'Plain-English Explanation (Clear to Any Intellect)',
+        'Formal Textbook & Statutory Rule',
+        'Exam Rubric & Method-Mark Allocation',
       ],
       rows: summary.coreTopics.map((topic, idx) => [
         `${summary.unitNumber}.${idx + 1} ${topic}`,
-        `Prescribed under ${summary.textbookReference}: Governs how a South African enterprise structures, calculates, or complies with ${topic} under ${summary.statutoryOrFormulaAnchor}.`,
-        idx % 3 === 0
-          ? summary.streetScenarioSummary
-          : idx % 3 === 1
-          ? summary.fieldOpsScenarioSummary
-          : summary.boardroomScenarioSummary,
-        `1. Define ${topic} (1 mark) -> 2. State the rule "${summary.statutoryOrFormulaAnchor}" (1 mark) -> 3. Apply directly to the case study entity using PEEL (2 marks).`,
+        `In simple terms, ${topic} explains how an organization structures, measures, and governs this stage of ${summary.title} so that cause and effect are transparent and predictable.`,
+        `Prescribed under ${summary.textbookReference}: Governs how a South African enterprise defines, calculates, and complies with ${topic} under ${summary.statutoryOrFormulaAnchor}.`,
+        `1. Define ${topic} clearly (1 mark) → 2. State the governing rule "${summary.statutoryOrFormulaAnchor}" (1 mark) → 3. Apply step-by-step using the PEEL structure (2 marks).`,
       ]),
     },
     formulaOrStatuteBox: {
-      title: `Unit ${summary.unitNumber} Statutory & Mathematical Formula Lock`,
+      title: `Lesson ${summary.unitNumber} Core Formula & Statutory Rule`,
       expression: summary.statutoryOrFormulaAnchor,
-      interpretation: `Memory Shortcut: ${summary.acrosticMnemonic}. Always write this rule or formula explicitly at the start of your exam answer to lock in 50% method marks before plugging in numbers or case facts.`,
+      interpretation: `Memory Structure: ${summary.acrosticMnemonic}. Always write this exact rule or equation at the beginning of your assessment response to secure full method marks before substituting values or evaluating facts.`,
     },
-    examMarkRubricTip: `For a 10–15 mark question on ${summary.title}, structure your paragraphs using the sub-topics above (${summary.coreTopics.join(' | ')}), cite ${summary.textbookReference}, and apply every point to the case study facts.`,
+    examMarkRubricTip: `For a 10–15 mark assessment question on ${summary.title}, organize your answer around the core pillars (${summary.coreTopics.join(' | ')}), cite ${summary.textbookReference}, and state ${summary.statutoryOrFormulaAnchor} explicitly.`,
   };
 
   const combinedTextbookBlueprint: TextbookBlueprintSection[] = [
@@ -61,7 +58,7 @@ function buildCompleteUnitFromSummary(
     ...(moduleDeep ? moduleDeep.sections : []),
   ];
 
-  // 5 Non-Overlapping Spatial Loci distributed cleanly across the 3 Wings of the Memory Palace
+  // 5 Concept Stations distributed cleanly across the Concept Map / Memory Palace
   const loci: MemoryPalaceLocus[] = [
     {
       id: `${summary.unitId}_L1`,
@@ -69,15 +66,15 @@ function buildCompleteUnitFromSummary(
       wing: 'STREET_COURTYARD',
       xPercent: 14,
       yPercent: 68,
-      landmarkTitle: `Station 1 (Street Courtyard): ${summary.coreTopics[0]}`,
-      vonRestorffVisualCue: `A glowing amber market canopy flashing "${summary.acrosticMnemonic.split(' ')[0]}" over a South African street business stall.`,
+      landmarkTitle: `Concept Station 1 (Core Definition): ${summary.coreTopics[0]}`,
+      vonRestorffVisualCue: `Station 1 Pillar displaying the foundational definition of "${summary.coreTopics[0]}" and key code "${summary.acrosticMnemonic.split(' ')[0]}".`,
       acrosticCode: summary.acrosticMnemonic,
       streetStoryPlainEnglish: summary.streetScenarioSummary,
       fieldOpsAnalogStory: summary.fieldOpsScenarioSummary,
       corporateBoardroomStory: summary.boardroomScenarioSummary,
-      formalTextbookDefinition: `${summary.coreTopics[0]} (${summary.textbookReference}): The foundational real-world mechanism of ${summary.title}.`,
+      formalTextbookDefinition: `${summary.coreTopics[0]} (${summary.textbookReference}): The foundational principle and definition of ${summary.title}.`,
       statutoryOrFormulaAnchor: summary.statutoryOrFormulaAnchor,
-      blindRecallQuestion: `At Station 1 (Street Courtyard Stall), what everyday story and first topic (${summary.coreTopics[0]}) are anchored here?`,
+      blindRecallQuestion: `At Concept Station 1, define the first foundational concept (${summary.coreTopics[0]}) and state its purpose.`,
       blindRecallKeywords: summary.coreTopics[0]
         .toLowerCase()
         .replace(/[^a-z0-9 ]/g, ' ')
@@ -91,15 +88,15 @@ function buildCompleteUnitFromSummary(
       wing: 'STREET_COURTYARD',
       xPercent: 26,
       yPercent: 28,
-      landmarkTitle: `Station 2 (Courtyard Scale): ${summary.coreTopics[1] || summary.coreTopics[0]}`,
-      vonRestorffVisualCue: `A giant brass balance scale at the courtyard gate weighing inputs against outputs with golden sparks.`,
+      landmarkTitle: `Concept Station 2 (Classification & Structure): ${summary.coreTopics[1] || summary.coreTopics[0]}`,
+      vonRestorffVisualCue: `Station 2 Analytical Balance comparing the structural components of "${summary.coreTopics[1] || summary.coreTopics[0]}".`,
       acrosticCode: summary.acrosticMnemonic,
       streetStoryPlainEnglish: summary.streetScenarioSummary,
       fieldOpsAnalogStory: summary.fieldOpsScenarioSummary,
       corporateBoardroomStory: summary.boardroomScenarioSummary,
       formalTextbookDefinition: `${summary.coreTopics[1] || summary.coreTopics[0]} — prescribed under ${summary.textbookReference}.`,
       statutoryOrFormulaAnchor: summary.statutoryOrFormulaAnchor,
-      blindRecallQuestion: `At Station 2 (Courtyard Brass Scale), recall the second pillar: ${summary.coreTopics[1] || summary.coreTopics[0]}.`,
+      blindRecallQuestion: `At Concept Station 2, recall and explain the second core pillar: ${summary.coreTopics[1] || summary.coreTopics[0]}.`,
       blindRecallKeywords: (summary.coreTopics[1] || summary.coreTopics[0])
         .toLowerCase()
         .replace(/[^a-z0-9 ]/g, ' ')
@@ -113,15 +110,15 @@ function buildCompleteUnitFromSummary(
       wing: 'FIELD_OPS_BAY',
       xPercent: 50,
       yPercent: 50,
-      landmarkTitle: `Station 3 (Field Operations Bay): ${summary.coreTopics[2] || summary.coreTopics[0]}`,
-      vonRestorffVisualCue: `An armored field engineering turbine in the center bay stamping "${summary.unitNumber}" into steel plates.`,
+      landmarkTitle: `Concept Station 3 (Mechanism & Rule): ${summary.coreTopics[2] || summary.coreTopics[0]}`,
+      vonRestorffVisualCue: `Station 3 Central Mechanism showing how "${summary.unitNumber}" applies ${summary.statutoryOrFormulaAnchor}.`,
       acrosticCode: summary.acrosticMnemonic,
       streetStoryPlainEnglish: summary.streetScenarioSummary,
       fieldOpsAnalogStory: summary.fieldOpsScenarioSummary,
       corporateBoardroomStory: summary.boardroomScenarioSummary,
-      formalTextbookDefinition: `${summary.coreTopics[2] || summary.coreTopics[0]}: Applied operational execution and risk control.`,
+      formalTextbookDefinition: `${summary.coreTopics[2] || summary.coreTopics[0]}: Step-by-step operational and analytical execution.`,
       statutoryOrFormulaAnchor: summary.statutoryOrFormulaAnchor,
-      blindRecallQuestion: `At Station 3 (Center Field Operations Bay), what operational rule and field scenario are anchored here?`,
+      blindRecallQuestion: `At Concept Station 3, explain the governing mechanism and rule for ${summary.coreTopics[2] || summary.coreTopics[0]}.`,
       blindRecallKeywords: (summary.coreTopics[2] || summary.coreTopics[0])
         .toLowerCase()
         .replace(/[^a-z0-9 ]/g, ' ')
@@ -135,15 +132,15 @@ function buildCompleteUnitFromSummary(
       wing: 'BOARDROOM_VAULT',
       xPercent: 74,
       yPercent: 28,
-      landmarkTitle: `Station 4 (Boardroom Table): ${summary.coreTopics[3] || summary.coreTopics[1] || summary.coreTopics[0]}`,
-      vonRestorffVisualCue: `An obsidian boardroom table projecting a glowing 3D hologram of "${summary.statutoryOrFormulaAnchor.slice(0, 42)}".`,
+      landmarkTitle: `Concept Station 4 (Statutory & Quantitative Analysis): ${summary.coreTopics[3] || summary.coreTopics[1] || summary.coreTopics[0]}`,
+      vonRestorffVisualCue: `Station 4 Analytical Display projecting the exact rule: "${summary.statutoryOrFormulaAnchor.slice(0, 48)}".`,
       acrosticCode: summary.acrosticMnemonic,
       streetStoryPlainEnglish: summary.streetScenarioSummary,
       fieldOpsAnalogStory: summary.fieldOpsScenarioSummary,
       corporateBoardroomStory: summary.boardroomScenarioSummary,
-      formalTextbookDefinition: `${summary.coreTopics[3] || summary.coreTopics[0]}: Strategic & executive governance dimension.`,
+      formalTextbookDefinition: `${summary.coreTopics[3] || summary.coreTopics[0]}: Formal analytical and statutory governance dimension.`,
       statutoryOrFormulaAnchor: summary.statutoryOrFormulaAnchor,
-      blindRecallQuestion: `At Station 4 (Executive Boardroom Table), what corporate governance or strategic principle is projected here?`,
+      blindRecallQuestion: `At Concept Station 4, what analytical or statutory principle is established for ${summary.coreTopics[3] || summary.coreTopics[0]}?`,
       blindRecallKeywords: (summary.coreTopics[3] || summary.coreTopics[0])
         .toLowerCase()
         .replace(/[^a-z0-9 ]/g, ' ')
@@ -157,15 +154,15 @@ function buildCompleteUnitFromSummary(
       wing: 'BOARDROOM_VAULT',
       xPercent: 86,
       yPercent: 68,
-      landmarkTitle: `Station 5 (Statutory & Formula Vault): ${summary.coreTopics[4] || summary.acrosticMnemonic}`,
-      vonRestorffVisualCue: `A 10-ton emerald-and-gold titanium vault door engraved with "${summary.acrosticMnemonic}".`,
+      landmarkTitle: `Concept Station 5 (Master Formula & Acrostic Lock): ${summary.coreTopics[4] || summary.acrosticMnemonic}`,
+      vonRestorffVisualCue: `Station 5 Master Keystone engraved with the memory code "${summary.acrosticMnemonic}".`,
       acrosticCode: summary.acrosticMnemonic,
       streetStoryPlainEnglish: summary.streetScenarioSummary,
       fieldOpsAnalogStory: summary.fieldOpsScenarioSummary,
       corporateBoardroomStory: summary.boardroomScenarioSummary,
       formalTextbookDefinition: `${summary.coreTopics[4] || summary.coreTopics[0]} — Master Exam Formula & Statutory Lock: ${summary.statutoryOrFormulaAnchor}`,
       statutoryOrFormulaAnchor: summary.statutoryOrFormulaAnchor,
-      blindRecallQuestion: `At Station 5 (Titanium Vault Door), recite the master mnemonic and statutory/formula rule engraved on the vault.`,
+      blindRecallQuestion: `At Concept Station 5, recite the master memory code and statutory/formula rule for Lesson ${summary.unitNumber}.`,
       blindRecallKeywords: summary.acrosticMnemonic
         .toLowerCase()
         .replace(/[^a-z0-9 ]/g, ' ')
@@ -178,23 +175,23 @@ function buildCompleteUnitFromSummary(
   const unitAudioIntro: DualHostAudioLine[] = [
     {
       speaker: 'HOST_A_PRAGMATIST',
-      speakerLabel: 'Sipho (Practical Business Coach)',
-      text: `Let’s break down Class ${summary.unitNumber}: ${summary.title} in plain English first. Look at how this works on the street: ${summary.streetScenarioSummary}`,
+      speakerLabel: 'Lead Academic Instructor (Plain-English Clarity)',
+      text: `Welcome to Lesson ${summary.unitNumber}: ${summary.title}. Let us first understand this concept from first principles in clear, everyday language. ${summary.streetScenarioSummary}`,
     },
     {
       speaker: 'HOST_B_EXAMINER',
       speakerLabel: 'Prof. Van Der Merwe (Senior NQF 5 Examiner)',
-      text: `And in ${summary.textbookReference}, that exact cause-and-effect is structured into five exam pillars: ${summary.coreTopics.join('; ')}.`,
+      text: `In ${summary.textbookReference}, this lesson is structured around five essential academic pillars: ${summary.coreTopics.join('; ')}.`,
     },
     {
       speaker: 'HOST_A_PRAGMATIST',
-      speakerLabel: 'Sipho (Practical Business Coach)',
-      text: `Now compare that to high-stakes field operations: ${summary.fieldOpsScenarioSummary}`,
+      speakerLabel: 'Lead Academic Instructor (Plain-English Clarity)',
+      text: `Now let us examine how the mechanics work step by step. ${summary.fieldOpsScenarioSummary}`,
     },
     {
       speaker: 'HOST_B_EXAMINER',
       speakerLabel: 'Prof. Van Der Merwe (Senior NQF 5 Examiner)',
-      text: `And in the corporate boardroom: ${summary.boardroomScenarioSummary}. The golden formula and statutory rule you must quote in the exam is: ${summary.statutoryOrFormulaAnchor}, anchored by the mnemonic ${summary.acrosticMnemonic}.`,
+      text: `And for your formal examination and assessment mastery: ${summary.boardroomScenarioSummary} Always state the governing rule: ${summary.statutoryOrFormulaAnchor}, which you can recall immediately using ${summary.acrosticMnemonic}.`,
     },
     ...(moduleDeep ? moduleDeep.lectureAudio : []),
   ];
@@ -204,7 +201,7 @@ function buildCompleteUnitFromSummary(
       id: `${summary.unitId}_Q_CP0`,
       checkpointTier: 'CP0_IMMEDIATE',
       questionType: 'SCENARIO_TRANSFER',
-      prompt: `[Class ${summary.unitNumber} Verification] Based on the 3 Real-World Scenarios for "${summary.title}", which core statutory or mathematical rule governs: "${summary.fieldOpsScenarioSummary}"?`,
+      prompt: `[Lesson ${summary.unitNumber} Immediate Comprehension Check] Which core statutory rule, formula, or conceptual principle governs "${summary.title}" (${summary.coreTopics[0]})?`,
       correctAnswer: summary.statutoryOrFormulaAnchor,
       acceptableKeywords: summary.acrosticMnemonic
         .toLowerCase()
@@ -213,18 +210,18 @@ function buildCompleteUnitFromSummary(
         .filter((w) => w.length > 2),
       options: [
         summary.statutoryOrFormulaAnchor,
-        'Unregulated informal discretion without statutory or quantitative constraints',
-        'Pure sunk-cost historical accounting ignoring marginal or statutory rules',
-        'Automatic exemption from all South African statutory and economic principles',
+        'Unstructured personal discretion without statutory or quantitative rules',
+        'Historical sunk-cost guessing ignoring formal business management principles',
+        'Exemption from South African statutory and academic frameworks',
       ],
-      explanation: `Correct! ${summary.statutoryOrFormulaAnchor} (Hook: ${summary.acrosticMnemonic}) is the invariant rule linking the street, field operations, and boardroom scenarios in Class ${summary.unitNumber}.`,
+      explanation: `Correct. ${summary.statutoryOrFormulaAnchor} (Memory Code: ${summary.acrosticMnemonic}) is the foundational rule governing Lesson ${summary.unitNumber} (${summary.title}).`,
       locusReferenceId: `${summary.unitId}_L3`,
     },
     {
       id: `${summary.unitId}_Q_CP1_20M`,
       checkpointTier: 'CP1_20M_SYNAPTIC',
       questionType: 'CLOZE_RECALL',
-      prompt: `[+20-Minute Memory Check] Identify the Master Acrostic Hook and core rule anchored at Station 5 of the Memory Palace for Class ${summary.unitNumber} (${summary.title}):`,
+      prompt: `[+20-Minute Synaptic Review] Identify the Master Memory Code and core rule for Lesson ${summary.unitNumber} (${summary.title}):`,
       correctAnswer: `${summary.acrosticMnemonic} — ${summary.statutoryOrFormulaAnchor}`,
       acceptableKeywords: [
         ...summary.acrosticMnemonic.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1),
@@ -232,24 +229,30 @@ function buildCompleteUnitFromSummary(
       ],
       options: [
         `${summary.acrosticMnemonic} — ${summary.statutoryOrFormulaAnchor}`,
-        'No mnemonic or statutory rule applies to this operational domain',
-        'Arbitrary trial-and-error without structured planning or control',
-        'Verbal handshake override of written statutory provisions',
+        'No statutory rule or quantitative formula applies to this topic',
+        'Informal trial-and-error without structured management control',
+        'Verbal override of written statutory and accounting standards',
       ],
-      explanation: `Locked in! The master hook at Station 5 is: ${summary.acrosticMnemonic} (${summary.statutoryOrFormulaAnchor}).`,
+      explanation: `Verified. The master memory code and rule for Lesson ${summary.unitNumber} is: ${summary.acrosticMnemonic} (${summary.statutoryOrFormulaAnchor}).`,
       locusReferenceId: `${summary.unitId}_L5`,
     },
     {
       id: `${summary.unitId}_Q_CP2_24H`,
       checkpointTier: 'CP2_24H_POST_SLEEP',
       questionType: 'STATUTE_APPLICATION',
-      prompt: `[+24-Hour Post-Sleep Cold Recall] Without looking at notes, write the core rule or mnemonic for Class ${summary.unitNumber} (${summary.title}) and explain how it applies to: "${summary.boardroomScenarioSummary}"`,
+      prompt: `[+24-Hour Post-Sleep Retention Audit] Recall the core rule or formula for Lesson ${summary.unitNumber} (${summary.title}) and explain how it governs ${summary.coreTopics[0]} and ${summary.coreTopics[1] || summary.title}:`,
       correctAnswer: `${summary.acrosticMnemonic}: ${summary.statutoryOrFormulaAnchor}`,
       acceptableKeywords: [
         ...summary.acrosticMnemonic.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1),
         ...summary.statutoryOrFormulaAnchor.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3),
       ],
-      explanation: `24-Hour Post-Sleep Retention Verified! You retrieved "${summary.acrosticMnemonic}" and "${summary.statutoryOrFormulaAnchor}" from long-term memory after sleep.`,
+      options: [
+        `${summary.acrosticMnemonic}: ${summary.statutoryOrFormulaAnchor}`,
+        'Informal estimation without reference to statutory or quantitative rules',
+        'Ignoring the prescribed textbook framework in favour of unverified assumptions',
+        'Delaying compliance until after an external audit failure occurs',
+      ],
+      explanation: `24-Hour Post-Sleep Retention Verified! You accurately retrieved "${summary.acrosticMnemonic}" and "${summary.statutoryOrFormulaAnchor}" for Lesson ${summary.unitNumber}.`,
       locusReferenceId: `${summary.unitId}_L4`,
     },
   ];
@@ -259,46 +262,46 @@ function buildCompleteUnitFromSummary(
     moduleId: mod.moduleId,
     unitNumber: summary.unitNumber,
     title: summary.title,
-    creditsWeight: Number((mod.credits / mod.units.length).toFixed(1)),
-    notionalHours: Math.round(mod.notionalHours / mod.units.length),
+    creditsWeight: Number((mod.credits / mod.units.length).toFixed(2)),
+    notionalHours: Math.max(1, Math.round(mod.notionalHours / mod.units.length)),
     prescribedTextbookChapters: [summary.textbookReference],
     saqaExitOutcomeAlignment: `SAQA NQF Level 5 Exit Level Outcome — Module ${mod.code} (${mod.title})`,
     bloomTargetLevel: 'Understand -> Apply -> Analyze -> Evaluate (NQF Level 5)',
-    executiveOneLineSummary: `${summary.streetScenarioSummary} -> Formalized via ${summary.statutoryOrFormulaAnchor}.`,
+    executiveOneLineSummary: `${summary.coreTopics[0]} — governed by ${summary.statutoryOrFormulaAnchor}.`,
     pretestDilemma: {
-      scenarioContext: `${summary.streetScenarioSummary} Meanwhile, in an enterprise setting: ${summary.fieldOpsScenarioSummary}`,
-      question: `Before reading the formal notes for Class ${summary.unitNumber} (${summary.title}), which underlying rule governs what happens next?`,
+      scenarioContext: `${summary.streetScenarioSummary} ${summary.fieldOpsScenarioSummary}`,
+      question: `Before studying Lesson ${summary.unitNumber} (${summary.title}), which foundational principle or statutory/quantitative rule governs this topic?`,
       options: [
         {
           id: 'OPT_CORRECT',
-          label: `${summary.statutoryOrFormulaAnchor} (Hook: ${summary.acrosticMnemonic})`,
+          label: `${summary.statutoryOrFormulaAnchor} (Code: ${summary.acrosticMnemonic})`,
           isCorrect: true,
-          immediateFeedback: `Spot on! Your intuition identified the exact structural rule: ${summary.statutoryOrFormulaAnchor}.`,
+          immediateFeedback: `Correct! That is the exact governing rule for Lesson ${summary.unitNumber}: ${summary.statutoryOrFormulaAnchor}.`,
         },
         {
           id: 'OPT_TRAP_1',
-          label: `Informal goodwill and verbal assumptions override the structural rule because the business is still small.`,
+          label: `Informal assumptions replace formal rules whenever an organization operates under time pressure.`,
           isCorrect: false,
-          immediateFeedback: `Common Exam Trap! Whether the business is a street stall or a JSE giant, ${summary.statutoryOrFormulaAnchor} applies unforgivingly.`,
+          immediateFeedback: `Common misconception! Under NQF Level 5 business standards, ${summary.statutoryOrFormulaAnchor} applies rigorously.`,
         },
         {
           id: 'OPT_TRAP_2',
-          label: `Only large JSE-listed corporations are affected by ${summary.coreTopics[0]}; small or field operations are exempt.`,
+          label: `${summary.coreTopics[0]} is optional and has no measurable effect on solvency, compliance, or organizational performance.`,
           isCorrect: false,
-          immediateFeedback: `Careful! The structural law of ${summary.coreTopics[0]} governs every scale of business.`,
+          immediateFeedback: `Incorrect. ${summary.coreTopics[0]} is a core determinant of legal compliance and operational performance.`,
         },
       ],
-      whyPretestMatters: 'Making a quick prediction before reading primes your brain to lock in the lesson 55% faster.',
+      whyPretestMatters: 'Testing your understanding before reading activates deeper attention and improves 24-hour retention.',
     },
     memoryPalace: {
       id: `MP_${summary.unitId}`,
-      roomTitle: `Class ${summary.unitNumber} Memory Palace: ${summary.title}`,
-      architecturalTheme: `3-Wing Spatial Hall (Wing I: Street Courtyard | Wing II: Field Ops Bay | Wing III: Boardroom Vault)`,
+      roomTitle: `Lesson ${summary.unitNumber} Concept Map: ${summary.title}`,
+      architecturalTheme: `3-Tier Concept Architecture (Tier 1: Plain-English Foundation | Tier 2: Mechanics & Rules | Tier 3: Academic & Exam Synthesis)`,
       acrosticMasterMnemonic: summary.acrosticMnemonic,
-      acrosticExplanation: `Walk Stations 1 to 5 from Left to Right to encode ${summary.coreTopics.join(' -> ')}.`,
+      acrosticExplanation: `Inspect Stations 1 to 5 in sequence to master ${summary.coreTopics.join(' -> ')}.`,
       svgScenePreset:
         mod.moduleId === 'M01'
-          ? unitIdx === 2
+          ? unitIdx % 3 === 2
             ? 'CIPC_SHIELD_CITADEL'
             : 'POLC_PLANNING_WARROOM'
           : mod.moduleId === 'M02'
@@ -323,28 +326,28 @@ function buildCompleteUnitFromSummary(
     textbookBlueprint: combinedTextbookBlueprint,
     audioPodcastScript: unitAudioIntro,
     feynmanChallenge: {
-      promptToApprentice: `Explain "${summary.title}" in plain street English to a 16-year-old apprentice using a real-world example:`,
-      elaborativeWhyQuestion: `Why must "${summary.statutoryOrFormulaAnchor}" work this way? What breaks in a business if a manager ignores it?`,
+      promptToApprentice: `Explain "${summary.title}" in clear, simple language that makes sense to any level of intellect:`,
+      elaborativeWhyQuestion: `Why does "${summary.statutoryOrFormulaAnchor}" work this way, and what happens if an organization fails to apply it accurately?`,
       bannedUnhandledJargon: [
         {
           term: 'juristic personality',
-          plainEnglishMeaning: 'explain that the law treats the company as a separate person with its own ID and wallet shield',
+          plainEnglishMeaning: 'explain that the law recognises the company as a separate legal entity distinct from its owners',
         },
         {
           term: 'ceteris paribus',
-          plainEnglishMeaning: 'say "holding everything else constant/unchanged"',
+          plainEnglishMeaning: 'explain that it means holding all other variables constant',
         },
         {
           term: 'substantive fairness',
-          plainEnglishMeaning: 'say "having a real, valid, proven reason for firing someone"',
+          plainEnglishMeaning: 'explain that it means having a valid, fair, and proven reason for a dismissal',
         },
         {
           term: 'procedural fairness',
-          plainEnglishMeaning: 'say "following a fair step-by-step hearing before making the decision"',
+          plainEnglishMeaning: 'explain that it means following the required step-by-step legal hearing or consultation process',
         },
       ],
-      requiredCausalConcepts: ['because', 'example', 'if', 'so that'],
-      modelPlainEnglishAnswer: `In plain English: ${summary.streetScenarioSummary} The core rule that controls this is: ${summary.statutoryOrFormulaAnchor}. We remember it with the hook "${summary.acrosticMnemonic}" because if a manager ignores this rule, either the business bleeds cash, fails an audit, or loses at the CCMA/court.`,
+      requiredCausalConcepts: ['because', 'therefore', 'if', 'so that'],
+      modelPlainEnglishAnswer: `In clear terms: ${summary.streetScenarioSummary} ${summary.fieldOpsScenarioSummary} The governing rule is ${summary.statutoryOrFormulaAnchor} (remembered via ${summary.acrosticMnemonic}), because applying this rule ensures accurate measurement, legal compliance, and sustainable performance.`,
     },
     retentionQuestions,
   };
@@ -355,6 +358,26 @@ const UNIT_CACHE: Record<string, CurriculumUnit> = {};
 export function getFullCurriculumUnit(unitId: string): CurriculumUnit {
   if (UNIT_CACHE[unitId]) return UNIT_CACHE[unitId];
 
+  // Search the 228-lesson expanded catalogue first
+  for (const mod of EXPANDED_228_NQF5_CATALOGUE) {
+    const idx = mod.units.findIndex((u) => u.unitId === unitId);
+    if (idx !== -1) {
+      const built = buildCompleteUnitFromSummary(mod, mod.units[idx], idx);
+      UNIT_CACHE[unitId] = built;
+      return built;
+    }
+  }
+
+  // Fallback support for legacy 76-unit IDs (maps e.g. M01_U01 -> M01_U01_A)
+  for (const mod of EXPANDED_228_NQF5_CATALOGUE) {
+    const idx = mod.units.findIndex((u) => u.unitId === `${unitId}_A`);
+    if (idx !== -1) {
+      const built = buildCompleteUnitFromSummary(mod, mod.units[idx], idx);
+      UNIT_CACHE[unitId] = built;
+      return built;
+    }
+  }
+
   for (const mod of COMPLETE_NQF5_74_UNIT_CATALOGUE) {
     const idx = mod.units.findIndex((u) => u.unitId === unitId);
     if (idx !== -1) {
@@ -364,7 +387,7 @@ export function getFullCurriculumUnit(unitId: string): CurriculumUnit {
     }
   }
 
-  const firstMod = COMPLETE_NQF5_74_UNIT_CATALOGUE[0];
+  const firstMod = EXPANDED_228_NQF5_CATALOGUE[0];
   const fallback = buildCompleteUnitFromSummary(firstMod, firstMod.units[0], 0);
   UNIT_CACHE[fallback.id] = fallback;
   return fallback;

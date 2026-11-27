@@ -74,7 +74,7 @@ export const DualHostAudioPlayer: React.FC<DualHostAudioPlayerProps> = ({ unitTi
     }
     setIsPlaying(false);
 
-    const answer = `Sipho & Prof. Van Der Merwe on "${interruptQuestion}": In NQF 5 exams, always anchor your answer in the physical cause-and-effect first: ${script[0]?.text} Then cite the formal rule from the unit: ${script[3]?.text}`;
+    const answer = `Instructor & Prof. Van Der Merwe on "${interruptQuestion}": In NQF 5 assessments, always state the first-principles definition clearly first: ${script[0]?.text} Then apply the governing statutory or quantitative rule: ${script[3]?.text}`;
     setInterruptReply(answer);
 
     if ('speechSynthesis' in window) {
@@ -302,10 +302,10 @@ export const FeynmanVoiceExaminer: React.FC<FeynmanVoiceExaminerProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <div>
           <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-            STAGE 6: GENERATIVE LEARNING — FEYNMAN "16-YEAR-OLD APPRENTICE" & ELABORATIVE WHY GATE
+            SELF-EXPLANATION & CLARITY AUDIT (FIORELLA & MAYER, 2016)
           </span>
           <h3 className="text-lg font-bold text-white mt-1">
-            Prove You Understand It in Plain Street English (Fiorella & Mayer, 2016)
+            Explain the Concept in Clear, Accessible Language That Makes Sense to Any Intellect
           </h3>
         </div>
 
@@ -325,13 +325,13 @@ export const FeynmanVoiceExaminer: React.FC<FeynmanVoiceExaminerProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="space-y-2">
           <label className="block text-xs font-bold text-amber-300">
-            1. Feynman Apprentice Prompt: {challenge.promptToApprentice}
+            1. First-Principles Explanation: {challenge.promptToApprentice}
           </label>
           <textarea
             value={explanationText}
             onChange={(e) => setExplanationText(e.target.value)}
             rows={4}
-            placeholder="Explain in your own plain words with a real-world example (e.g., 'Think of it like a spaza shop or a field crew where...')"
+            placeholder="Write a clear, structured explanation of what this concept is and how it works..."
             className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-amber-400"
           />
         </div>
