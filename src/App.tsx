@@ -208,73 +208,75 @@ export default function App() {
     <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-[#121022] text-[#F2F0FF] font-sans">
       {/* RADICALLY MINIMALIST TOP HEADER BAR (Only Brand + 4 Tabs + Progress Score) */}
       <header className="sticky top-0 z-40 bg-[#121022] border-b border-[#2C2850]">
-        <div className="max-w-4xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+        <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
           <div
             onClick={() => setMainSection('HOME')}
-            className="flex items-center gap-2.5 cursor-pointer"
+            className="flex items-center gap-2 cursor-pointer shrink-0"
           >
             <img
               src="/icon.svg"
               alt="LOCUS"
-              className="w-8 h-8 rounded-xl border border-[#6D4AFF]/50 bg-[#1C1933]"
+              className="w-8 h-8 rounded-xl border border-[#6D4AFF]/50 bg-[#1C1933] shrink-0"
             />
-            <span className="text-base font-extrabold tracking-tight text-white">LOCUS</span>
+            <span className="hidden sm:inline text-base font-extrabold tracking-tight text-white">
+              LOCUS
+            </span>
           </div>
 
           {/* 4 Minimalist Navigation Tabs */}
           <nav className="flex items-center bg-[#1C1933] border border-[#2C2850] rounded-xl p-1 gap-1">
             <button
               onClick={() => setMainSection('HOME')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer ${
                 mainSection === 'HOME'
                   ? 'bg-[#6D4AFF] text-white'
                   : 'text-[#9A96B8] hover:text-white'
               }`}
             >
-              <Home className="w-3.5 h-3.5" />
+              <Home className="w-3.5 h-3.5 shrink-0" />
               <span>Home</span>
             </button>
 
             <button
               onClick={() => setMainSection('CLASSROOM')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer ${
                 mainSection === 'CLASSROOM'
                   ? 'bg-[#6D4AFF] text-white'
                   : 'text-[#9A96B8] hover:text-white'
               }`}
             >
-              <GraduationCap className="w-3.5 h-3.5" />
+              <GraduationCap className="w-3.5 h-3.5 shrink-0" />
               <span>Class</span>
             </button>
 
             <button
               onClick={() => setMainSection('EPUB_TEXTBOOKS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer ${
                 mainSection === 'EPUB_TEXTBOOKS'
                   ? 'bg-[#6D4AFF] text-white'
                   : 'text-[#9A96B8] hover:text-white'
               }`}
             >
-              <BookOpen className="w-3.5 h-3.5" />
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
               <span>ePub</span>
             </button>
 
             <button
               onClick={() => setMainSection('RETENTION_24H')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer ${
                 mainSection === 'RETENTION_24H'
                   ? 'bg-[#6D4AFF] text-white'
                   : 'text-[#9A96B8] hover:text-white'
               }`}
             >
-              <Clock className="w-3.5 h-3.5" />
+              <Clock className="w-3.5 h-3.5 shrink-0" />
               <span>24h</span>
             </button>
           </nav>
 
           <button
             onClick={() => setMainSection('RETENTION_24H')}
-            className="px-2.5 py-1.5 rounded-xl bg-[#1C1933] border border-[#2C2850] text-xs font-mono font-bold text-[#6EE7B0] cursor-pointer"
+            className="px-2 py-1.5 rounded-xl bg-[#1C1933] border border-[#2C2850] text-[11px] font-mono font-bold text-[#6EE7B0] cursor-pointer shrink-0"
           >
             {retained24hCount}/{totalUnitsCount}
           </button>

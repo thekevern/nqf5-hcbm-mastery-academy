@@ -366,9 +366,9 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           isFullscreen ? 'flex-1 h-full' : 'h-[calc(100vh-110px)] min-h-[560px] max-h-[860px]'
         }`}
       >
-        {/* 1. MINIMALIST TOP BAR: TOC Button | Book Picker | Chapter Picker | Audio | Theme | Font | Fullscreen */}
-        <div className="bg-[#1C1933] border-b border-[#2C2850] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[#F2F0FF] shrink-0">
-          <div className="flex items-center gap-2 flex-1 min-w-0">
+        {/* 1. MINIMALIST TOP BAR: Chapters TOC Button | Book Picker | Audio | Theme | Font | Fullscreen */}
+        <div className="bg-[#1C1933] border-b border-[#2C2850] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[#F2F0FF] shrink-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               onClick={() => setTocOpen((prev) => !prev)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer shrink-0 ${
@@ -378,31 +378,18 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               }`}
             >
               <List className="w-4 h-4" />
-              <span>Chapters ({currentBook.chapters.length})</span>
+              <span>Ch {activeChapter.chapterNumber} / {currentBook.chapters.length}</span>
             </button>
 
             <select
               value={selectedBookId}
               onChange={(e) => handleSelectBook(e.target.value)}
               aria-label="Select ePub Book"
-              className="bg-[#121022] border border-[#2C2850] rounded-xl px-3 py-1.5 text-xs font-bold text-white max-w-[200px] sm:max-w-[260px] truncate cursor-pointer"
+              className="bg-[#121022] border border-[#2C2850] rounded-xl px-2.5 py-1.5 text-xs font-bold text-white min-w-0 flex-1 max-w-[170px] sm:max-w-xs truncate cursor-pointer"
             >
               {COMPLETE_19_LIBRARY_BOOKS_VAULT.map((b, i) => (
                 <option key={b.bookId} value={b.bookId}>
                   {i + 1}. {b.title}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={safeChapIdx}
-              onChange={(e) => handleSelectChapter(Number(e.target.value))}
-              aria-label="Select Chapter"
-              className="bg-[#121022] border border-[#6D4AFF] rounded-xl px-3 py-1.5 text-xs font-bold text-[#6EE7B0] max-w-[180px] sm:max-w-[260px] truncate cursor-pointer"
-            >
-              {currentBook.chapters.map((ch, idx) => (
-                <option key={idx} value={idx}>
-                  Ch {ch.chapterNumber}: {ch.title}
                 </option>
               ))}
             </select>
@@ -651,20 +638,17 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
         </div>
 
         {/* 3. MINIMALIST BOTTOM PAGE BAR: Prev Page | Page Scrubber Slider | Next Page */}
-        <div className="bg-[#1C1933] border-t border-[#2C2850] px-4 py-2.5 flex items-center justify-between gap-3 text-[#F2F0FF] shrink-0">
+        <div className="bg-[#1C1933] border-t border-[#2C2850] px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 text-[#F2F0FF] shrink-0">
           <button
             disabled={safeChapIdx === 0 && safePageIdx === 0}
             onClick={handlePrevPage}
-            className="px-3.5 py-1.5 rounded-xl bg-[#121022] border border-[#2C2850] text-xs font-bold text-white flex items-center gap-1 cursor-pointer disabled:opacity-35"
+            className="px-3 py-1.5 rounded-xl bg-[#121022] border border-[#2C2850] text-xs font-bold text-white flex items-center gap-1 cursor-pointer disabled:opacity-35 shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>Prev</span>
           </button>
 
-          <div className="flex items-center gap-3 flex-1 max-w-md mx-auto">
-            <span className="text-xs font-mono text-[#9A96B8] whitespace-nowrap">
-              Ch {activeChapter.chapterNumber}
-            </span>
+          <div className="flex items-center gap-2 flex-1 max-w-md mx-auto min-w-0">
             <input
               type="range"
               min={0}
@@ -672,10 +656,10 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               value={safePageIdx}
               onChange={(e) => setCurrentPageIdx(Number(e.target.value))}
               aria-label="ePub Page Slider"
-              className="flex-1 accent-[#6D4AFF] cursor-pointer"
+              className="flex-1 min-w-0 accent-[#6D4AFF] cursor-pointer"
             />
-            <span className="text-xs font-mono font-bold text-[#6EE7B0] whitespace-nowrap">
-              Page {safePageIdx + 1} of {totalPages}
+            <span className="text-[11px] font-mono font-bold text-[#6EE7B0] whitespace-nowrap shrink-0">
+              {safePageIdx + 1} / {totalPages}
             </span>
           </div>
 
@@ -684,7 +668,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               safeChapIdx >= currentBook.chapters.length - 1 && safePageIdx >= totalPages - 1
             }
             onClick={handleNextPage}
-            className="px-4 py-1.5 rounded-xl bg-[#6D4AFF] hover:bg-[#7E5FFF] text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35"
+            className="px-3 py-1.5 rounded-xl bg-[#6D4AFF] hover:bg-[#7E5FFF] text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35 shrink-0"
           >
             <span>Next</span>
             <ChevronRight className="w-4 h-4" />
