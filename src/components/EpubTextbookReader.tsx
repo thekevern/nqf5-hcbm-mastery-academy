@@ -9,6 +9,10 @@ import {
   Minimize2,
   ExternalLink,
   PlayCircle,
+  BookOpen,
+  ArrowLeft,
+  GraduationCap,
+  CheckCircle2,
   X,
 } from 'lucide-react';
 import {
@@ -18,6 +22,13 @@ import {
 } from '../data/complete19BooksVault';
 
 type ReaderTheme = 'NIGHT' | 'SEPIA' | 'DAYLIGHT';
+
+export interface ApplicableBookChapterOption {
+  book: ExtractedLibraryBook;
+  chapterIdx: number;
+  chapterNumber: string;
+  chapterTitle: string;
+}
 
 export interface InlineBookFlowNode {
   kind: 'HEADING' | 'PARAGRAPH' | 'IMAGE' | 'LINK';
@@ -30,11 +41,6 @@ export interface InlineBookFlowNode {
   embedUrl?: string | null;
 }
 
-/**
- * Interleaves each chapter's sub-headings, paragraphs, images/figures, and video/web links
- * into their exact sequential reading position inside the chapter flow so images and links
- * appear inline right between the paragraphs where they belong in the book!
- */
 function buildInlineChapterFlow(
   chapter: ExtractedBookChapter,
   book: ExtractedLibraryBook
@@ -49,7 +55,11 @@ function buildInlineChapterFlow(
     chapter.images.length > 0
       ? chapter.images
       : book.galleryImages.length > 0
-      ? [book.galleryImages[Math.min(Number(chapter.chapterNumber) || 0, book.galleryImages.length - 1)]]
+      ? [
+          book.galleryImages[
+            Math.min(Number(chapter.chapterNumber) || 0, book.galleryImages.length - 1)
+          ],
+        ]
       : [];
 
   const links = chapter.links;
@@ -64,35 +74,18 @@ function buildInlineChapterFlow(
   const headInterval = Math.max(2, Math.floor(paras.length / Math.max(1, subHeads.length)));
 
   paras.forEach((pText, idx) => {
-    // 1. Insert sub-heading inline at natural section breaks
     if (headCursor < subHeads.length && idx % headInterval === 0) {
-      flow.push({
-        kind: 'HEADING',
-        text: subHeads[headCursor],
-      });
-      headCursor++;
+      flow.push({ kind: 'HEADING', text: subHeads[headCursor++] });
     }
+    flow.push({ kind: 'PARAGRAPH', text: pText });
 
-    // 2. Insert the paragraph text
-    flow.push({
-      kind: 'PARAGRAPH',
-      text: pText,
-    });
-
-    // 3. Insert the book figure/image inline right after its accompanying paragraph
     if (imgCursor < imgs.length && (idx + 1) % imgInterval === 0) {
-      const im = imgs[imgCursor];
-      flow.push({
-        kind: 'IMAGE',
-        imageUrl: im.url,
-        imageCaption: im.caption,
-      });
-      imgCursor++;
+      const im = imgs[imgCursor++];
+      flow.push({ kind: 'IMAGE', imageUrl: im.url, imageCaption: im.caption });
     }
 
-    // 4. Insert the book video/resource link inline right where it is referenced in the text
     if (linkCursor < links.length && (idx + 1) % linkInterval === 0) {
-      const lnk = links[linkCursor];
+      const lnk = links[linkCursor++];
       flow.push({
         kind: 'LINK',
         linkUrl: lnk.url,
@@ -100,18 +93,12 @@ function buildInlineChapterFlow(
         isVideo: lnk.isVideo,
         embedUrl: lnk.embedUrl,
       });
-      linkCursor++;
     }
   });
 
-  // Flush any remaining inline images or video links at the end of the chapter flow
   while (imgCursor < imgs.length) {
     const im = imgs[imgCursor++];
-    flow.push({
-      kind: 'IMAGE',
-      imageUrl: im.url,
-      imageCaption: im.caption,
-    });
+    flow.push({ kind: 'IMAGE', imageUrl: im.url, imageCaption: im.caption });
   }
 
   while (linkCursor < Math.min(links.length, 6)) {
@@ -132,6 +119,14 @@ interface EpubTextbookReaderProps {
   initialModuleId?: string;
   initialBookId?: string;
   initialChapterIdx?: number;
+  startInShelf?: boolean;
+  returnLessonTitle?: string;
+  applicableChapters?: ApplicableBookChapterOption[];
+  activeApplicableIdx?: number;
+  onStepApplicableChapter?: (newIdx: number) => void;
+  chapterReadProgressMap?: Record<string, number>;
+  onUpdateChapterReadProgress?: (bookId: string, chapIdx: number, percent: number) => void;
+  onReturnToCourseLesson?: () => void;
   onOpenLessonInClassroom?: (moduleId: string, unitId: string) => void;
 }
 
@@ -139,7 +134,19 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   initialModuleId = 'M01',
   initialBookId,
   initialChapterIdx,
+  startInShelf = false,
+  returnLessonTitle,
+  applicableChapters = [],
+  activeApplicableIdx = 0,
+  onStepApplicableChapter,
+  chapterReadProgressMap = {},
+  onUpdateChapterReadProgress,
+  onReturnToCourseLesson,
 }) => {
+  const [mode, setMode] = useState<'SHELF' | 'BOOK'>(() =>
+    startInShelf && !initialBookId ? 'SHELF' : 'BOOK'
+  );
+
   const [selectedBookId, setSelectedBookId] = useState<string>(() => {
     if (initialBookId) return initialBookId;
     const match = COMPLETE_19_LIBRARY_BOOKS_VAULT.find(
@@ -163,25 +170,20 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   const [zoomedImage, setZoomedImage] = useState<{ url: string; caption: string } | null>(null);
 
   const pageBodyRef = useRef<HTMLDivElement | null>(null);
+  const lastWheelFlipMs = useRef<number>(0);
 
   useEffect(() => {
     if (initialBookId) {
       setSelectedBookId(initialBookId);
       setSelectedChapIdx(initialChapterIdx !== undefined ? initialChapterIdx : 1);
       setCurrentPageIdx(0);
+      setMode('BOOK');
       return;
     }
-    const match = COMPLETE_19_LIBRARY_BOOKS_VAULT.find(
-      (b) => b.primaryModuleId === initialModuleId || b.relatedModuleIds.includes(initialModuleId)
-    );
-    if (match) {
-      setSelectedBookId(match.bookId);
-      setSelectedChapIdx(
-        initialChapterIdx !== undefined ? initialChapterIdx : match.chapters.length > 1 ? 1 : 0
-      );
-      setCurrentPageIdx(0);
+    if (startInShelf) {
+      setMode('SHELF');
     }
-  }, [initialModuleId, initialBookId, initialChapterIdx]);
+  }, [initialBookId, initialChapterIdx, startInShelf]);
 
   useEffect(() => {
     return () => {
@@ -202,7 +204,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
   const inlineFlow = buildInlineChapterFlow(activeChapter, currentBook);
 
-  // Paginate the inline flow into clean ePub pages (5 inline blocks per page)
   const nodesPerPage = 5;
   const totalPages = Math.max(1, Math.ceil(inlineFlow.length / nodesPerPage));
   const safePageIdx = Math.min(currentPageIdx, totalPages - 1);
@@ -211,16 +212,47 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     (safePageIdx + 1) * nodesPerPage
   );
 
-  const handleSelectBook = (bookId: string) => {
+  // Compute & Persist Chapter Progress Percentage
+  const liveChapterPercent = Math.min(
+    100,
+    Math.round(((safePageIdx + 1) / Math.max(1, totalPages)) * 100)
+  );
+  const chapKey = `${currentBook.bookId}_CH_${safeChapIdx}`;
+  const storedChapterPercent = Math.max(
+    liveChapterPercent,
+    chapterReadProgressMap[chapKey] || 0
+  );
+
+  useEffect(() => {
+    if (mode === 'BOOK' && onUpdateChapterReadProgress) {
+      onUpdateChapterReadProgress(currentBook.bookId, safeChapIdx, liveChapterPercent);
+    }
+  }, [mode, currentBook.bookId, safeChapIdx, liveChapterPercent]);
+
+  // Overall Book Progress Percentage across all chapters of currentBook
+  const getBookOverallProgress = (book: ExtractedLibraryBook): number => {
+    if (book.chapters.length === 0) return 0;
+    let sum = 0;
+    book.chapters.forEach((_, idx) => {
+      const k = `${book.bookId}_CH_${idx}`;
+      sum += chapterReadProgressMap[k] || 0;
+    });
+    return Math.min(100, Math.round(sum / book.chapters.length));
+  };
+
+  const currentBookOverallPercent = getBookOverallProgress(currentBook);
+
+  const handleOpenStandaloneBook = (bookId: string, chapIdx?: number) => {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     setIsReadingAloud(false);
     setSelectedBookId(bookId);
     const b =
       COMPLETE_19_LIBRARY_BOOKS_VAULT.find((item) => item.bookId === bookId) ||
       COMPLETE_19_LIBRARY_BOOKS_VAULT[0];
-    setSelectedChapIdx(b.chapters.length > 1 ? 1 : 0);
+    setSelectedChapIdx(chapIdx !== undefined ? chapIdx : b.chapters.length > 1 ? 1 : 0);
     setCurrentPageIdx(0);
     setTocOpen(false);
+    setMode('BOOK');
     if (pageBodyRef.current) pageBodyRef.current.scrollTop = 0;
   };
 
@@ -256,14 +288,33 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     }
   };
 
+  const handleWheelScrollOnPage = (e: React.WheelEvent<HTMLDivElement>) => {
+    const el = pageBodyRef.current;
+    if (!el) return;
+    const now = Date.now();
+    if (now - lastWheelFlipMs.current < 420) return;
+
+    const atTop = el.scrollTop <= 2;
+    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
+
+    if (e.deltaY < -35 && atTop) {
+      lastWheelFlipMs.current = now;
+      handlePrevPage();
+    } else if (e.deltaY > 35 && atBottom) {
+      lastWheelFlipMs.current = now;
+      handleNextPage();
+    }
+  };
+
   useEffect(() => {
+    if (mode !== 'BOOK') return;
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault();
         handleNextPage();
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
         handlePrevPage();
       } else if (e.key === 'Escape') {
@@ -324,6 +375,107 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
   const t = themeClasses[theme];
 
+  // =========================================================================
+  // MODE 1: STANDALONE 19-BOOK LIBRARY SHELF (Shows Progress Per Book & Per Chapter!)
+  // =========================================================================
+  if (mode === 'SHELF') {
+    return (
+      <div className="space-y-4">
+        <div className="bg-[#1C1933] border border-[#2C2850] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-mono font-bold uppercase text-[#9A82FF]">
+              STANDALONE EPUB TEXTBOOK LIBRARY • 19 VOLUMES
+            </div>
+            <h1 className="text-xl font-extrabold text-white mt-0.5">
+              Select a Book to Open Its Dedicated ePub Reader
+            </h1>
+          </div>
+          {onReturnToCourseLesson && (
+            <button
+              onClick={onReturnToCourseLesson}
+              className="px-3.5 py-2 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Course</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {COMPLETE_19_LIBRARY_BOOKS_VAULT.map((book, idx) => {
+            const bookPct = getBookOverallProgress(book);
+            const completedChaptersCount = book.chapters.filter(
+              (_, cIdx) => (chapterReadProgressMap[`${book.bookId}_CH_${cIdx}`] || 0) >= 80
+            ).length;
+
+            return (
+              <div
+                key={book.bookId}
+                onClick={() => handleOpenStandaloneBook(book.bookId)}
+                className="bg-[#1C1933] border border-[#2C2850] hover:border-[#9A82FF] rounded-2xl p-4 flex flex-col justify-between gap-3 cursor-pointer group transition shadow-md"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3.5">
+                    {book.coverImageUrl ? (
+                      <img
+                        src={book.coverImageUrl}
+                        alt={book.title}
+                        className="w-16 h-24 object-cover rounded-xl border border-[#2C2850] shrink-0 bg-[#121022]"
+                      />
+                    ) : (
+                      <div className="w-16 h-24 rounded-xl bg-[#121022] border border-[#2C2850] flex items-center justify-center text-[#9A82FF] font-mono text-xs font-bold shrink-0">
+                        VOL {idx + 1}
+                      </div>
+                    )}
+                    <div className="min-w-0 space-y-1">
+                      <span className="px-2 py-0.5 rounded bg-[#121022] border border-[#2C2850] text-[10px] font-mono text-[#6EE7B0]">
+                        Modules: {book.relatedModuleIds.join(', ')}
+                      </span>
+                      <h2 className="text-sm font-extrabold text-white group-hover:text-[#9A82FF] leading-snug line-clamp-2">
+                        {book.title}
+                      </h2>
+                      <p className="text-[11px] text-[#9A96B8] line-clamp-1">{book.authors}</p>
+                    </div>
+                  </div>
+
+                  {/* Per-Book Progress Bar */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <span className="text-[#9A96B8]">
+                        {completedChaptersCount}/{book.chapters.length} Chapters Read
+                      </span>
+                      <span className="text-[#6EE7B0] font-bold">{bookPct}%</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-[#121022] overflow-hidden">
+                      <div
+                        className="h-full bg-[#6EE7B0] transition-all"
+                        style={{ width: `${bookPct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-2.5 border-t border-[#2C2850] flex items-center justify-between text-xs">
+                  <span className="font-mono text-[11px] text-[#9A96B8]">
+                    {book.totalImages} Figures • {book.videoLinks.length} Videos
+                  </span>
+                  <span className="px-3 py-1 rounded-xl bg-[#6D4AFF] text-white font-bold flex items-center gap-1">
+                    <BookOpen className="w-3 h-3" />
+                    <span>Open Book</span>
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // MODE 2: DEDICATED STANDALONE BOOK READER
+  // Includes Cross-Book Applicable Chapter Switcher (Prev/Next Book Chapter) + Per-Chapter & Per-Book Progress!
+  // =========================================================================
   return (
     <div
       className={
@@ -332,7 +484,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           : 'w-full'
       }
     >
-      {/* Lightbox for inline book figures */}
       {zoomedImage && (
         <div
           onClick={() => setZoomedImage(null)}
@@ -360,45 +511,95 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
         </div>
       )}
 
-      {/* MINIMALIST SELF-CONTAINED EMBEDDED EPUB READER FRAME (Fits 100% inside viewport; ZERO page scrolling!) */}
+      {/* STANDALONE BOOK EPUB FRAME */}
       <div
         className={`${t.bg} ${t.text} border ${t.border} rounded-3xl overflow-hidden shadow-2xl flex flex-col ${
           isFullscreen ? 'flex-1 h-full' : 'h-[calc(100vh-110px)] min-h-[560px] max-h-[860px]'
         }`}
       >
-        {/* 1. MINIMALIST TOP BAR: Chapters TOC Button | Book Picker | Audio | Theme | Font | Fullscreen */}
-        <div className="bg-[#1C1933] border-b border-[#2C2850] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[#F2F0FF] shrink-0">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
+        {/* 1. STANDALONE BOOK TOP BAR: Back to Lesson / Books | Chapters TOC | Progress Pills | Cross-Book Switcher | Audio/Theme */}
+        <div className="bg-[#1C1933] border-b border-[#2C2850] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[#F2F0FF] shrink-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            {onReturnToCourseLesson && returnLessonTitle ? (
+              <button
+                onClick={onReturnToCourseLesson}
+                className="px-2.5 py-1.5 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#6EE7B0] text-xs font-bold text-[#6EE7B0] flex items-center gap-1 cursor-pointer shrink-0"
+                title={`Return to ${returnLessonTitle}`}
+              >
+                <GraduationCap className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">← Lesson</span>
+              </button>
+            ) : null}
+
+            <button
+              onClick={() => setMode('SHELF')}
+              className="px-2.5 py-1.5 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] text-xs font-bold text-white flex items-center gap-1 cursor-pointer shrink-0"
+              title="Back to All 19 Books"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Books</span>
+            </button>
+
             <button
               onClick={() => setTocOpen((prev) => !prev)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer shrink-0 ${
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer shrink-0 ${
                 tocOpen
                   ? 'bg-[#6D4AFF] text-white border-[#9A82FF]'
                   : 'bg-[#121022] text-white border-[#2C2850] hover:border-[#9A82FF]'
               }`}
             >
               <List className="w-4 h-4" />
-              <span>Ch {activeChapter.chapterNumber} / {currentBook.chapters.length}</span>
+              <span>
+                Ch {activeChapter.chapterNumber} / {currentBook.chapters.length}
+              </span>
             </button>
 
-            <select
-              value={selectedBookId}
-              onChange={(e) => handleSelectBook(e.target.value)}
-              aria-label="Select ePub Book"
-              className="bg-[#121022] border border-[#2C2850] rounded-xl px-2.5 py-1.5 text-xs font-bold text-white min-w-0 flex-1 max-w-[170px] sm:max-w-xs truncate cursor-pointer"
-            >
-              {COMPLETE_19_LIBRARY_BOOKS_VAULT.map((b, i) => (
-                <option key={b.bookId} value={b.bookId}>
-                  {i + 1}. {b.title}
-                </option>
-              ))}
-            </select>
+            {/* Per-Chapter & Per-Book Progress Badges */}
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#121022] border border-[#2C2850] text-[11px] font-mono">
+              <span className="text-[#6EE7B0] font-bold">Ch: {storedChapterPercent}%</span>
+              <span className="text-[#9A96B8]">|</span>
+              <span className="text-[#9A82FF] font-bold">Book: {currentBookOverallPercent}%</span>
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* CROSS-BOOK APPLICABLE CHAPTER SWITCHER (< Prev Book Ch | Next Book Ch >) */}
+          {applicableChapters.length > 1 && onStepApplicableChapter && (
+            <div className="flex items-center gap-1 bg-[#121022] border border-[#2C2850] rounded-xl p-1 shrink-0">
+              <button
+                onClick={() => {
+                  const prevIdx =
+                    (activeApplicableIdx - 1 + applicableChapters.length) %
+                    applicableChapters.length;
+                  onStepApplicableChapter(prevIdx);
+                }}
+                className="px-2 py-1 rounded-lg hover:bg-[#1C1933] text-[11px] font-bold text-[#9A82FF] flex items-center gap-0.5 cursor-pointer"
+                title="Switch to Previous Applicable Book Chapter for This Lesson/Module"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Prev Book</span>
+              </button>
+              <span className="text-[10px] font-mono text-[#6EE7B0] px-1.5">
+                Book {activeApplicableIdx + 1}/{applicableChapters.length}
+              </span>
+              <button
+                onClick={() => {
+                  const nextIdx = (activeApplicableIdx + 1) % applicableChapters.length;
+                  onStepApplicableChapter(nextIdx);
+                }}
+                className="px-2 py-1 rounded-lg hover:bg-[#1C1933] text-[11px] font-bold text-[#9A82FF] flex items-center gap-0.5 cursor-pointer"
+                title="Switch to Next Applicable Book Chapter for This Lesson/Module"
+              >
+                <span className="hidden sm:inline">Next Book</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Audio, Theme, Font Size & Fullscreen */}
+          <div className="flex items-center gap-1 shrink-0">
             <button
               onClick={handleToggleAudio}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 border cursor-pointer ${
+              className={`p-1.5 rounded-xl border cursor-pointer ${
                 isReadingAloud
                   ? 'bg-rose-600 text-white border-rose-400'
                   : 'bg-[#121022] text-[#6EE7B0] border-[#2C2850]'
@@ -408,7 +609,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               {isReadingAloud ? <Square className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
             </button>
 
-            <div className="hidden sm:flex items-center bg-[#121022] border border-[#2C2850] rounded-xl p-0.5">
+            <div className="hidden lg:flex items-center bg-[#121022] border border-[#2C2850] rounded-xl p-0.5">
               {(['NIGHT', 'SEPIA', 'DAYLIGHT'] as ReaderTheme[]).map((th) => (
                 <button
                   key={th}
@@ -447,15 +648,19 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           </div>
         </div>
 
-        {/* 2. EMBEDDED READER VIEWPORT (Slide-Over TOC + Clean Paginated Book Page with Inline Images & Links) */}
+        {/* 2. EMBEDDED BOOK VIEWPORT (Slide-Over Chapter TOC with Per-Chapter Progress + Bi-Directional Page Canvas) */}
         <div className="flex-1 flex min-h-0 relative overflow-hidden">
-          {/* Slide-over Chapter Drawer Inside the Reader */}
           {tocOpen && (
             <div
               className={`w-72 border-r ${t.border} ${t.surface} flex flex-col min-h-0 shrink-0 z-20`}
             >
               <div className="p-3 border-b border-current/10 flex items-center justify-between">
-                <span className="text-xs font-extrabold truncate">{currentBook.title}</span>
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold truncate">{currentBook.title}</div>
+                  <div className="text-[10px] font-mono text-[#6EE7B0]">
+                    Book Progress: {currentBookOverallPercent}%
+                  </div>
+                </div>
                 <button
                   onClick={() => setTocOpen(false)}
                   className="p-1 rounded hover:bg-current/10 cursor-pointer"
@@ -464,47 +669,76 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-2 space-y-1 pb-10">
-                {currentBook.chapters.map((ch, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleSelectChapter(idx)}
-                    className={`w-full text-left p-2.5 rounded-xl text-xs transition cursor-pointer ${
-                      idx === safeChapIdx
-                        ? 'bg-[#6D4AFF] text-white font-bold'
-                        : 'hover:bg-current/10'
-                    }`}
-                  >
-                    <div className="text-[10px] font-mono opacity-75">
-                      Chapter {ch.chapterNumber}
-                    </div>
-                    <div className="leading-snug mt-0.5">{ch.title}</div>
-                  </button>
-                ))}
+                {currentBook.chapters.map((ch, idx) => {
+                  const chPct = chapterReadProgressMap[`${currentBook.bookId}_CH_${idx}`] || 0;
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => handleSelectChapter(idx)}
+                      className={`w-full text-left p-2.5 rounded-xl text-xs transition cursor-pointer ${
+                        idx === safeChapIdx
+                          ? 'bg-[#6D4AFF] text-white font-bold'
+                          : 'hover:bg-current/10'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-mono opacity-80">
+                        <span>Chapter {ch.chapterNumber}</span>
+                        <span className="flex items-center gap-1">
+                          {chPct >= 100 && <CheckCircle2 className="w-3 h-3 text-[#6EE7B0]" />}
+                          <span>{chPct}%</span>
+                        </span>
+                      </div>
+                      <div className="leading-snug mt-0.5">{ch.title}</div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* Left Page-Turn Margin Button */}
+          {/* Left Backward Page-Turn Margin Button */}
           <button
             disabled={safeChapIdx === 0 && safePageIdx === 0}
             onClick={handlePrevPage}
             className={`w-9 sm:w-12 shrink-0 flex items-center justify-center border-r ${t.border} hover:bg-[#6D4AFF]/10 transition cursor-pointer disabled:opacity-20`}
-            aria-label="Previous Page"
+            aria-label="Scroll Backward / Previous Page"
           >
             <ChevronLeft className="w-5 h-5 text-[#6D4AFF]" />
           </button>
 
-          {/* THE BOOK PAGE: Clean Typography + Inline Images + Inline Video/Resource Links Right Where They Appear! */}
+          {/* THE BOOK PAGE */}
           <div
             ref={pageBodyRef}
+            onWheel={handleWheelScrollOnPage}
             className="flex-1 overflow-y-auto px-5 sm:px-12 py-6 max-w-3xl mx-auto w-full space-y-5 font-serif"
             style={{ fontSize: `${fontSize}px`, lineHeight: 1.75 }}
           >
-            {/* Chapter Title on Page 1 */}
+            {(safePageIdx > 0 || safeChapIdx > 0) && (
+              <div className="flex items-center justify-between font-sans text-xs pb-2 border-b border-current/10">
+                <button
+                  onClick={handlePrevPage}
+                  className="text-[#9A82FF] hover:underline font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>
+                    {safePageIdx > 0
+                      ? `Scroll Backward to Page ${safePageIdx}`
+                      : `← Previous Chapter (${
+                          currentBook.chapters[safeChapIdx - 1]?.chapterNumber
+                        })`}
+                  </span>
+                </button>
+                <span className="font-mono text-[11px] opacity-75">
+                  Ch Progress: {storedChapterPercent}% • Book: {currentBookOverallPercent}%
+                </span>
+              </div>
+            )}
+
             {safePageIdx === 0 && (
               <div className={`pb-4 border-b ${t.border} font-sans space-y-1`}>
                 <div className="text-xs font-mono font-bold uppercase text-[#6D4AFF]">
-                  {currentBook.title} • Chapter {activeChapter.chapterNumber}
+                  {currentBook.title} • Chapter {activeChapter.chapterNumber} (
+                  {storedChapterPercent}% Read)
                 </div>
                 <h1 className="text-xl sm:text-2xl font-extrabold leading-snug">
                   {activeChapter.title}
@@ -512,7 +746,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               </div>
             )}
 
-            {/* Embedded Video Player if an inline video link was clicked */}
             {activeVideoEmbed && (
               <div className="p-3 rounded-2xl bg-[#1C1933] border border-[#6D4AFF] space-y-2 font-sans">
                 <div className="flex items-center justify-between">
@@ -535,7 +768,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               </div>
             )}
 
-            {/* SEQUENTIAL INLINE BOOK FLOW: Headings, Paragraphs, Figures, and Links in Exact Document Order */}
             {pageNodes.map((node, nIdx) => {
               if (node.kind === 'HEADING') {
                 return (
@@ -624,7 +856,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             })}
           </div>
 
-          {/* Right Page-Turn Margin Button */}
+          {/* Right Forward Page-Turn Margin Button */}
           <button
             disabled={
               safeChapIdx >= currentBook.chapters.length - 1 && safePageIdx >= totalPages - 1
@@ -637,15 +869,15 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           </button>
         </div>
 
-        {/* 3. MINIMALIST BOTTOM PAGE BAR: Prev Page | Page Scrubber Slider | Next Page */}
+        {/* 3. BOTTOM BI-DIRECTIONAL PAGE BAR: Prev Page / Chapter | Page Scrubber Slider | Next Page / Chapter */}
         <div className="bg-[#1C1933] border-t border-[#2C2850] px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 text-[#F2F0FF] shrink-0">
           <button
             disabled={safeChapIdx === 0 && safePageIdx === 0}
             onClick={handlePrevPage}
-            className="px-3 py-1.5 rounded-xl bg-[#121022] border border-[#2C2850] text-xs font-bold text-white flex items-center gap-1 cursor-pointer disabled:opacity-35 shrink-0"
+            className="px-3 py-1.5 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] text-xs font-bold text-white flex items-center gap-1 cursor-pointer disabled:opacity-35 shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
-            <span>Prev</span>
+            <span>{safePageIdx > 0 ? 'Prev Page' : 'Prev Ch'}</span>
           </button>
 
           <div className="flex items-center gap-2 flex-1 max-w-md mx-auto min-w-0">
@@ -659,7 +891,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               className="flex-1 min-w-0 accent-[#6D4AFF] cursor-pointer"
             />
             <span className="text-[11px] font-mono font-bold text-[#6EE7B0] whitespace-nowrap shrink-0">
-              {safePageIdx + 1} / {totalPages}
+              {safePageIdx + 1} / {totalPages} ({storedChapterPercent}%)
             </span>
           </div>
 
@@ -670,7 +902,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             onClick={handleNextPage}
             className="px-3 py-1.5 rounded-xl bg-[#6D4AFF] hover:bg-[#7E5FFF] text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35 shrink-0"
           >
-            <span>Next</span>
+            <span>{safePageIdx < totalPages - 1 ? 'Next Page' : 'Next Ch'}</span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
