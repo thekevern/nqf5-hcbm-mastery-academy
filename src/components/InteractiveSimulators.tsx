@@ -105,14 +105,17 @@ export const InteractiveSimulators: React.FC<InteractiveSimulatorsProps> = ({
   const tr2 = priceP2 * qtyQ2;
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+    <div className="bg-[#0C221A] border-2 border-[#C88A2B] rounded-2xl p-6 space-y-5 text-[#FFFDF9] shadow-lg">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#285240] pb-4">
         <div>
-          <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-            STAGE 5: HANDS-ON QUANTITATIVE, FINANCIAL, OPERATIONS & STATUTORY SIMULATOR LAB
+          <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#C88A2B]/20 text-[#E5A93C] border border-[#C88A2B]/40">
+            INTERACTIVE QUANTITATIVE, FINANCIAL, OPERATIONS & STATUTORY WORKBENCH
           </span>
-          <h3 className="text-lg font-bold text-white mt-1">
-            Manipulate Variables Live to See the Exact Mathematical & Statutory Cause-and-Effect
+          <h3
+            style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+            className="text-lg font-bold text-white mt-1"
+          >
+            Manipulate Variables Live to Inspect Mathematical & Statutory Cause-and-Effect
           </h3>
         </div>
 

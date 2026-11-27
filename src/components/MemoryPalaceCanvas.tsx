@@ -76,9 +76,9 @@ export const MemoryPalaceCanvas: React.FC<MemoryPalaceCanvasProps> = ({
   const isLocusRevealedInBlindMode = !blindRecallMode || Boolean(blindRevealedIds[selectedLocus?.id]);
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+    <div className="bg-[#0C221A] border-2 border-[#C88A2B] rounded-2xl overflow-hidden shadow-xl text-[#FFFDF9]">
       {/* Top Bar: Room Title, Master Hook & Controls (No floating overlap!) */}
-      <div className="bg-slate-950 border-b border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[#081711] border-b border-[#285240] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-mono font-bold text-amber-400">

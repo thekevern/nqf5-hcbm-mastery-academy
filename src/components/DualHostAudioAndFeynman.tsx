@@ -85,17 +85,22 @@ export const DualHostAudioPlayer: React.FC<DualHostAudioPlayerProps> = ({ unitTi
   };
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+    <div className="bg-[#0C221A] border-2 border-[#C88A2B] rounded-2xl p-5 space-y-4 text-[#FFFDF9] shadow-md">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#285240] pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
+          <div className="w-9 h-9 rounded-xl bg-[#C88A2B]/20 border border-[#C88A2B] flex items-center justify-center text-[#E5A93C]">
             <Volume2 className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-mono font-bold uppercase text-amber-400">
-              In-App Dual-Host Audio Overview Podcast (Concreteness Fading + Dual Coding)
+            <div className="text-xs font-mono font-bold uppercase text-[#E5A93C]">
+              Dual-Host Audio Lecture & Interactive Q&A
             </div>
-            <div className="text-sm font-bold text-white">{unitTitle}</div>
+            <div
+              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+              className="text-sm font-bold text-white"
+            >
+              {unitTitle}
+            </div>
           </div>
         </div>
 
