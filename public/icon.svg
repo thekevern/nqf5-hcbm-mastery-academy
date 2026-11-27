@@ -1,42 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <linearGradient id="bgObsidian" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a" />
-      <stop offset="50%" stop-color="#020617" />
-      <stop offset="100%" stop-color="#090d16" />
-    </linearGradient>
-    <linearGradient id="liquidGold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fde68a" />
-      <stop offset="45%" stop-color="#f59e0b" />
-      <stop offset="100%" stop-color="#d97706" />
-    </linearGradient>
-    <linearGradient id="emeraldGlow" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#6ee7b7" />
-      <stop offset="100%" stop-color="#10b981" />
-    </linearGradient>
-  </defs>
-
-  <!-- Rounded iOS App Icon Squircle Base -->
-  <rect width="512" height="512" rx="112" fill="url(#bgObsidian)" />
-  <rect x="18" y="18" width="476" height="476" rx="96" fill="none" stroke="url(#liquidGold)" stroke-width="8" stroke-opacity="0.65" />
-
-  <!-- Classical Isometric Memory Palace Citadel Pediment & Architrave -->
-  <polygon points="256,64 420,152 92,152" fill="#f59e0b" fill-opacity="0.14" stroke="url(#liquidGold)" stroke-width="16" stroke-linejoin="round" />
-  <line x1="112" y1="180" x2="400" y2="180" stroke="url(#liquidGold)" stroke-width="12" stroke-linecap="round" />
-
-  <!-- 3 Architectural Pillars (The 3 Scenario Wings: Street, Field Ops, Boardroom) -->
-  <rect x="128" y="202" width="40" height="168" rx="10" fill="url(#liquidGold)" />
-  <rect x="236" y="202" width="40" height="168" rx="10" fill="url(#liquidGold)" />
-  <rect x="344" y="202" width="40" height="168" rx="10" fill="url(#liquidGold)" />
-
-  <!-- Glowing Emerald Spatial Locus Keystone & Neural Trajectory -->
-  <circle cx="256" cy="118" r="20" fill="url(#emeraldGlow)" />
-  <line x1="148" y1="286" x2="364" y2="286" stroke="url(#emeraldGlow)" stroke-width="8" stroke-dasharray="10 8" />
-  <circle cx="148" cy="286" r="16" fill="#020617" stroke="url(#emeraldGlow)" stroke-width="8" />
-  <circle cx="256" cy="286" r="18" fill="url(#emeraldGlow)" stroke="#020617" stroke-width="5" />
-  <circle cx="364" cy="286" r="16" fill="#020617" stroke="url(#emeraldGlow)" stroke-width="8" />
-
-  <!-- Citadel Foundation Steps -->
-  <rect x="100" y="388" width="312" height="20" rx="8" fill="url(#liquidGold)" />
-  <rect x="74" y="422" width="364" height="24" rx="10" fill="url(#liquidGold)" fill-opacity="0.88" />
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="#FFC800" />
+  <rect x="28" y="28" width="456" height="456" rx="86" fill="none" stroke="#141414" stroke-width="22" />
+  <path d="M 256 78 Q 269 138 326 150 Q 269 162 256 222 Q 243 162 186 150 Q 243 138 256 78 Z" fill="#141414" />
+  <path d="M 116 228 L 242 262 L 242 382 L 116 348 Z" fill="#141414" stroke="#141414" stroke-width="10" stroke-linejoin="round" />
+  <path d="M 396 228 L 270 262 L 270 382 L 396 348 Z" fill="#141414" stroke="#141414" stroke-width="10" stroke-linejoin="round" />
+  <path d="M 98 372 L 256 416 L 414 372" fill="none" stroke="#141414" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
 </svg>
