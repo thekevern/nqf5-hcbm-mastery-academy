@@ -412,10 +412,10 @@ export default function App() {
       {showSplash && <BookOpeningSplash onComplete={() => setShowSplash(false)} />}
 
       {/* =====================================================================
-          MINIMALIST TOP MASTHEAD
+          MINIMALIST TOP MASTHEAD (Lowered below camera bevel / Dynamic Island safe area)
          ===================================================================== */}
-      <header className="sticky top-0 z-40 bg-[#0C221A] text-[#F5F0E6] border-b border-[#C88A2B] shadow-sm">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-40 bg-[#0C221A] text-[#F5F0E6] border-b border-[#C88A2B] shadow-sm safe-top-header">
+        <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
           <button
             onClick={() => {
               setMainSection('COURSE_SELECTOR');
@@ -509,7 +509,7 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
             className={`w-full max-w-md ${ui.cardBg} border-l ${ui.border} h-full flex flex-col overflow-hidden shadow-2xl ${ui.ink}`}
           >
-            <div className="p-3.5 border-b border-[#285240] bg-[#0C221A] text-[#FFFDF9] flex items-center justify-between gap-2 shrink-0">
+            <div className="p-3.5 border-b border-[#285240] bg-[#0C221A] text-[#FFFDF9] flex items-center justify-between gap-2 shrink-0 safe-top-header">
               <div>
                 <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#E5A93C]">
                   3-CLICK MASTER INDEX

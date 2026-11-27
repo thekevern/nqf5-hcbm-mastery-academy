@@ -1080,7 +1080,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
          ===================================================================== */}
       {chromeVisible && (
         <header
-          className={`${t.barBg} border-b ${t.border} px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-30 shadow-sm`}
+          className={`${t.barBg} border-b ${t.border} px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-30 shadow-sm safe-top-header`}
         >
           {/* Left: Prominent Back Button + 19 Books + TOC Drawer Button */}
           <div className="flex items-center gap-2 min-w-0">
@@ -1925,7 +1925,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
          ===================================================================== */}
       {chromeVisible && (
         <footer
-          className={`${t.barBg} border-t ${t.border} px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 shrink-0 z-30`}
+          className={`${t.barBg} border-t ${t.border} px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 shrink-0 z-30 safe-bottom-footer`}
         >
           <button
             disabled={safeChapIdx === 0 && safePageIdx === 0}

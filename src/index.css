@@ -29,6 +29,19 @@
   }
 }
 
+/* Safe-area clearance below iPhone Dynamic Island / Camera Notch & MacBook Camera Bevel */
+.safe-top-header {
+  padding-top: max(env(safe-area-inset-top, 0px), 18px);
+}
+@media (max-width: 768px) {
+  .safe-top-header {
+    padding-top: max(env(safe-area-inset-top, 0px), 44px);
+  }
+}
+.safe-bottom-footer {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
