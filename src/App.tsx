@@ -344,51 +344,191 @@ export default function App() {
   const syncableAppUrl = syncHash ? `${baseAppUrl}#sync=${syncHash}` : baseAppUrl;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="min-h-screen max-w-full overflow-x-hidden bg-slate-950 text-slate-100 flex flex-col">
       {/* Full-Screen Pitch-Black Eyes-Closed Wakeful Rest Overlay */}
       <WakefulRestOverlay
         secondsRemaining={wakefulRestSeconds}
         onClose={() => setWakefulRestSeconds(null)}
       />
 
-      {/* SINGLE MINIMALIST 56PX TOP BAR (Steve Jobs Rule 1: One row only, zero clutter) */}
-      <header className="sticky top-0 z-30 h-14 bg-slate-950/95 backdrop-blur border-b border-slate-800/80 px-4 flex items-center justify-between gap-3">
-        {/* Left: Brand & Course Progress */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setMobileSidebarOpen((v) => !v)}
-            className="lg:hidden p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300"
-            aria-label="Toggle Class List"
-          >
-            <Menu className="w-4 h-4" />
-          </button>
+      {/* MINIMALIST RESPONSIVE HEADER (Zero clipping on iPhone 390px, iPad 820px, or PC 1440px) */}
+      <header className="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800/80 px-3 sm:px-4 py-2">
+        <div className="flex items-center justify-between gap-2">
+          {/* Left: Brand & Course Progress */}
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              onClick={() => setMobileSidebarOpen((v) => !v)}
+              className="lg:hidden p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 shrink-0"
+              aria-label="Toggle Class List"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
 
-          <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src="/icon.svg"
-              alt="LOCUS Icon"
-              className="w-8 h-8 rounded-lg shadow-sm shrink-0"
-            />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-extrabold tracking-wider text-amber-400">LOCUS</span>
-                <span className="hidden sm:inline text-xs font-semibold text-slate-300 truncate">
-                  NQF 5 Business Management
-                </span>
-              </div>
-              <div className="text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
-                <span className="truncate">{currentInstitution.name.split('(')[0].trim()}</span>
-                <span>•</span>
-                <span className="text-emerald-400 font-medium shrink-0">
-                  {retained24hCount}/{totalUnitsCount} Retained
-                </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <img
+                src="/icon.svg"
+                alt="LOCUS Icon"
+                className="w-8 h-8 rounded-lg shadow-sm shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm font-extrabold tracking-wider text-amber-400">LOCUS</span>
+                  <span className="hidden xl:inline text-xs font-semibold text-slate-300 truncate">
+                    NQF 5 Business Management
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
+                  <span className="hidden sm:inline truncate">
+                    {currentInstitution.name.split('(')[0].trim()} •
+                  </span>
+                  <span className="text-emerald-400 font-medium shrink-0">
+                    {retained24hCount}/{totalUnitsCount} Retained
+                  </span>
+                </div>
               </div>
             </div>
           </div>
+
+          {/* Center: Clean 3-Pill Primary Navigation (Desktop & Tablet >= 640px) */}
+          <nav className="hidden sm:flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0">
+            {(
+              [
+                { id: 'CLASSROOM', label: 'Classroom' },
+                { id: 'REFERENCE_VAULT', label: 'Textbooks & Law' },
+                {
+                  id: 'RETENTION_24H',
+                  label: `24h Review${redVault.length > 0 ? ` (${redVault.length})` : ''}`,
+                },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setMainSection(item.id)}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                  mainSection === item.id
+                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          {/* Right: Sync / QR + Tools Popover */}
+          <div className="flex items-center gap-1.5 relative shrink-0">
+            {syncNotice && (
+              <span className="hidden md:inline text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
+                {syncNotice}
+              </span>
+            )}
+
+            {timeTravelMode !== 'REAL_TIME' && (
+              <span className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                {timeTravelMode.replace('PLUS_', '+')}
+              </span>
+            )}
+
+            <button
+              onClick={() => setShowQrModal(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 transition cursor-pointer"
+              title="Sync Progress & Open on iPhone"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="hidden md:inline">iPhone Sync</span>
+            </button>
+
+            <button
+              onClick={() => setShowToolsPopover((v) => !v)}
+              className={`p-2 rounded-lg border transition cursor-pointer ${
+                showToolsPopover
+                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                  : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
+              }`}
+              title="Study Tools, Institution Filter & 24h Clock Simulator"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </button>
+
+            {/* Minimalist Tools Popover */}
+            {showToolsPopover && (
+              <div className="absolute right-0 top-11 w-72 sm:w-80 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-4 space-y-4 z-50">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <span className="text-xs font-bold text-white">Study Tools & Settings</span>
+                  <button
+                    onClick={() => setShowToolsPopover(false)}
+                    className="text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-semibold text-slate-400 block">
+                    Institution Syllabus Filter
+                  </label>
+                  <select
+                    value={selectedInstitution}
+                    onChange={(e) => setSelectedInstitution(e.target.value as InstitutionId)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                  >
+                    {SA_INSTITUTIONS.map((inst) => (
+                      <option key={inst.id} value={inst.id}>
+                        {inst.name} ({inst.saqaId})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-semibold text-slate-400 block">
+                    24h Retention Clock Simulator
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'REAL_TIME', label: 'Real Time' },
+                        { id: 'PLUS_20M', label: '+20m' },
+                        { id: 'PLUS_24H', label: '+24h Sleep' },
+                        { id: 'PLUS_72H', label: '+72h' },
+                        { id: 'PLUS_7D', label: '+7 Days' },
+                        { id: 'PLUS_30D', label: '+30 Days' },
+                      ] as { id: TimeTravelMode; label: string }[]
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        onClick={() => setTimeTravelMode(m.id)}
+                        className={`py-1 px-2 text-[11px] font-mono rounded-lg border cursor-pointer ${
+                          timeTravelMode === m.id
+                            ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
+                            : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-800">
+                  <button
+                    onClick={() => {
+                      setShowToolsPopover(false);
+                      setWakefulRestSeconds(360);
+                    }}
+                    className="w-full py-2 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Brain className="w-4 h-4" />
+                    <span>Start 6-Minute Eyes-Closed Memory Rest</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Center: Clean 3-Pill Primary Navigation (Visible on all viewports) */}
-        <nav className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0">
+        {/* Mobile (<640px) Full-Width 3-Pill Switcher (Zero overflow on iPhone 390px!) */}
+        <nav className="flex sm:hidden items-center bg-slate-900 p-1 rounded-xl border border-slate-800 mt-2">
           {(
             [
               { id: 'CLASSROOM', label: 'Classroom' },
@@ -402,7 +542,7 @@ export default function App() {
             <button
               key={item.id}
               onClick={() => setMainSection(item.id)}
-              className={`px-2.5 sm:px-3.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold text-center transition cursor-pointer ${
                 mainSection === item.id
                   ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
                   : 'text-slate-400 hover:text-white'
@@ -412,117 +552,6 @@ export default function App() {
             </button>
           ))}
         </nav>
-
-        {/* Right: Sync / QR + Tools Popover */}
-        <div className="flex items-center gap-2 relative">
-          {syncNotice && (
-            <span className="text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
-              {syncNotice}
-            </span>
-          )}
-
-          {timeTravelMode !== 'REAL_TIME' && (
-            <span className="px-2 py-1 rounded-lg text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-              Clock: {timeTravelMode.replace('PLUS_', '+')}
-            </span>
-          )}
-
-          <button
-            onClick={() => setShowQrModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 transition cursor-pointer"
-            title="Sync Progress & Open on iPhone"
-          >
-            <Smartphone className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden sm:inline">iPhone Sync</span>
-          </button>
-
-          <button
-            onClick={() => setShowToolsPopover((v) => !v)}
-            className={`p-2 rounded-lg border transition cursor-pointer ${
-              showToolsPopover
-                ? 'bg-amber-500 text-slate-950 border-amber-400'
-                : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
-            }`}
-            title="Study Tools, Institution Filter & 24h Clock Simulator"
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-          </button>
-
-          {/* Minimalist Tools Popover (Hides all advanced switches until clicked) */}
-          {showToolsPopover && (
-            <div className="absolute right-0 top-12 w-80 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-4 space-y-4 z-50">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                <span className="text-xs font-bold text-white">Study Tools & Settings</span>
-                <button
-                  onClick={() => setShowToolsPopover(false)}
-                  className="text-slate-400 hover:text-white cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-semibold text-slate-400 block">
-                  Institution Syllabus Filter
-                </label>
-                <select
-                  value={selectedInstitution}
-                  onChange={(e) => setSelectedInstitution(e.target.value as InstitutionId)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                >
-                  {SA_INSTITUTIONS.map((inst) => (
-                    <option key={inst.id} value={inst.id}>
-                      {inst.name} ({inst.saqaId})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-semibold text-slate-400 block">
-                  24h Retention Clock Simulator (Test Future Gates Now)
-                </label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(
-                    [
-                      { id: 'REAL_TIME', label: 'Real Time' },
-                      { id: 'PLUS_20M', label: '+20m' },
-                      { id: 'PLUS_24H', label: '+24h Sleep' },
-                      { id: 'PLUS_72H', label: '+72h' },
-                      { id: 'PLUS_7D', label: '+7 Days' },
-                      { id: 'PLUS_30D', label: '+30 Days' },
-                    ] as { id: TimeTravelMode; label: string }[]
-                  ).map((m) => (
-                    <button
-                      key={m.id}
-                      onClick={() => setTimeTravelMode(m.id)}
-                      className={`py-1 px-2 text-[11px] font-mono rounded-lg border cursor-pointer ${
-                        timeTravelMode === m.id
-                          ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
-                          : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-slate-800">
-                <button
-                  onClick={() => {
-                    setShowToolsPopover(false);
-                    setWakefulRestSeconds(360);
-                  }}
-                  className="w-full py-2 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Brain className="w-4 h-4" />
-                  <span>Start 6-Minute Eyes-Closed Memory Rest</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
       </header>
 
       {/* BODY: Permanent Left Class Sidebar + Focused Main Stage */}
