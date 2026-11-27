@@ -27,6 +27,7 @@ import { InteractiveSimulators } from './components/InteractiveSimulators';
 import { CheckpointExamAndRedVault } from './components/CheckpointExamAndRedVault';
 import { EpubTextbookReader } from './components/EpubTextbookReader';
 import { RetentionReviewCenter } from './components/RetentionReviewCenter';
+import { BookOpeningSplash } from './components/BookOpeningSplash';
 
 const STORAGE_KEY_PROGRESS = 'nqf5_hcbm_consolidation_progress_v3';
 const STORAGE_KEY_RED_VAULT = 'nqf5_hcbm_red_vault_v3';
@@ -41,6 +42,7 @@ type ClassTabId =
   | 'TAB_5_24H_TEST';
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState<boolean>(true);
   const [mainSection, setMainSection] = useState<MainSectionId>('HOME');
   const [selectedModuleId, setSelectedModuleId] = useState<string>('M01');
   const [selectedUnitId, setSelectedUnitId] = useState<string>('M01_U01_A');
@@ -206,6 +208,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-[#121022] text-[#F2F0FF] font-sans">
+      {showSplash && <BookOpeningSplash onComplete={() => setShowSplash(false)} />}
       {/* RADICALLY MINIMALIST TOP HEADER BAR (Only Brand + 4 Tabs + Progress Score) */}
       <header className="sticky top-0 z-40 bg-[#121022] border-b border-[#2C2850]">
         <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
