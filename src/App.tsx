@@ -116,6 +116,13 @@ export default function App() {
   const [expandedModuleListId, setExpandedModuleListId] = useState<string>('M01');
   const [activeClassTab, setActiveClassTab] = useState<ClassTabId>('TAB_1_THE_CLASS');
 
+  // Main Menu Accordion Section: One button for each (TEXTBOOKS | LESSONS | FLASHCARDS | CALCULATORS)
+  const [activeHomeMenuSection, setActiveHomeMenuSection] = useState<
+    'NONE' | 'TEXTBOOKS' | 'LESSONS' | 'FLASHCARDS' | 'CALCULATORS'
+  >('NONE');
+  const [homeExpandedModuleId, setHomeExpandedModuleId] = useState<string>('M01');
+  const [homeSelectedFlashcardUnitId, setHomeSelectedFlashcardUnitId] = useState<string>('');
+
   // Event-Driven Flashcard Bubble & Click-to-Flip Flashcard Modal (NO 24h menu button!)
   const [flashcardModalOpen, setFlashcardModalOpen] = useState<boolean>(false);
   const [flashcardAnswerRevealed, setFlashcardAnswerRevealed] = useState<boolean>(false);
@@ -224,7 +231,13 @@ export default function App() {
       return p && ['CP0_ENCODED', 'CP1_SYNAPTIC_20M'].includes(p.checkpoint);
     });
 
+  const allFlatUnits = visibleModules.flatMap((m) =>
+    m.units.map((u) => ({ ...u, moduleId: m.moduleId, moduleCode: m.code }))
+  );
+
   const activeDueFlashcardUnit =
+    (homeSelectedFlashcardUnitId &&
+      allFlatUnits.find((u) => u.unitId === homeSelectedFlashcardUnitId)) ||
     dueFlashcardUnits[0] || {
       ...activeUnitSummary,
       moduleId: activeModule.moduleId,
@@ -890,228 +903,479 @@ export default function App() {
          ===================================================================== */}
       <main className="max-w-5xl w-full mx-auto px-4 py-7 pb-24 flex-1">
         {/* =====================================================================
-             VIEW 1: OXFORD & MONOCLE EDITORIAL MAIN MENU ('MAIN_MENU')
-             Asymmetric Editorial Masthead, Lead Dispatch Card, and 3 Numbered Bento Pillars
+             VIEW 1: MAIN MENU WITH ONE EXPANDABLE BUTTON FOR EACH SECTION
+             1. Textbooks (with 19-book selection under it)
+             2. Lessons (with 10-module & 228-lesson breakdown under it)
+             3. Flashcards (with interactive click-to-flip flashcard deck & breakdown under it)
+             4. Calculators & Simulators (with 10-module lab selection under it)
             ===================================================================== */}
         {mainSection === 'MAIN_MENU' && (
-          <div className="space-y-6">
-            {/* Editorial Sub-Masthead Bar */}
-            <div
-              className={`p-5 rounded-2xl ${ui.cardBg} border ${ui.border} flex flex-wrap items-center justify-between gap-4 shadow-sm`}
-            >
-              <div>
-                <div className={`text-[11px] font-mono font-bold uppercase tracking-widest ${ui.accentBrassText}`}>
-                  EXECUTIVE ACADEMIC EDITION • NQF LEVEL 5 (SAQA 117877)
-                </div>
-                <h1
-                  style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                  className="text-2xl sm:text-3xl font-bold tracking-tight mt-0.5"
-                >
-                  Editorial Study Hall & Library Index
-                </h1>
+          <div className="max-w-2xl mx-auto py-4 sm:py-8 space-y-3.5">
+            <div className="text-center space-y-1 pb-2">
+              <div className={`text-[11px] font-mono font-bold uppercase tracking-widest ${ui.accentBrassText}`}>
+                NQF LEVEL 5 • HIGHER CERTIFICATE IN BUSINESS MANAGEMENT
               </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
-                <div className={`px-3.5 py-2 rounded-xl ${ui.wellBg} border ${ui.border}`}>
-                  <span className={ui.muted}>Lessons: </span>
-                  <strong className={ui.accentEmeraldText}>
-                    {completedLessonsCount} / {totalUnitsCount}
-                  </strong>
-                </div>
-                <div className={`px-3.5 py-2 rounded-xl ${ui.wellBg} border ${ui.border}`}>
-                  <span className={ui.muted}>Book Chapters Read: </span>
-                  <strong className={ui.accentBrassText}>{totalChaptersReadCount} / 569</strong>
-                </div>
-              </div>
+              <h1
+                style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                className="text-2xl sm:text-3xl font-bold tracking-tight"
+              >
+                Main Menu
+              </h1>
             </div>
 
-            {/* Lead Editorial Dispatch Card: Active Study Session + Companion Book Launch */}
-            <div className="rounded-3xl bg-[#0C221A] text-[#FFFDF9] border-2 border-[#C88A2B] p-6 sm:p-7 shadow-xl relative overflow-hidden">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                <div className="lg:col-span-8 space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded bg-[#C88A2B] text-[#0C221A] font-mono text-[10px] font-extrabold uppercase tracking-wider">
-                      CURRENT STUDY DISPATCH
-                    </span>
-                    <span className="text-xs font-mono text-[#E5A93C]">
-                      {activeModule.code} • Module {activeModule.moduleNumber} ({activeModuleProgress.pct}% Complete)
-                    </span>
+            {/* =================================================================
+                BUTTON 1: TEXTBOOKS (Click to expand all 19 Books selection under it)
+               ================================================================= */}
+            <div className={`rounded-2xl ${ui.cardBg} border-2 ${ui.border} overflow-hidden shadow-sm`}>
+              <button
+                onClick={() =>
+                  setActiveHomeMenuSection((prev) =>
+                    prev === 'TEXTBOOKS' ? 'NONE' : 'TEXTBOOKS'
+                  )
+                }
+                className="w-full p-5 flex items-center justify-between gap-4 cursor-pointer hover:bg-[#0E4D34]/5 transition text-left"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-[#B8731A] text-[#FFFDF9] flex items-center justify-center shrink-0 shadow-sm">
+                    <Library className="w-5 h-5" />
                   </div>
-
-                  <h2
-                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                    className="text-xl sm:text-2xl font-bold leading-snug text-[#FFFDF9]"
-                  >
-                    Lesson {fullUnit.unitNumber}: {fullUnit.title}
-                  </h2>
-
-                  <p className="text-xs sm:text-sm text-[#D5E0DA] leading-relaxed line-clamp-2">
-                    {activeUnitSummary.streetScenarioSummary}
-                  </p>
-
-                  {currentApplicableBookChapter && (
-                    <div className="pt-1 flex flex-wrap items-center gap-2 text-xs font-mono text-[#E5A93C]">
-                      <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        Companion Volume: <strong>{currentApplicableBookChapter.book.title}</strong> (Ch.{' '}
-                        {currentApplicableBookChapter.chapterNumber})
-                      </span>
+                  <div className="min-w-0">
+                    <div
+                      style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                      className="text-lg font-bold"
+                    >
+                      Textbooks
                     </div>
-                  )}
+                    <div className={`text-xs font-mono ${ui.muted}`}>
+                      19 Standalone ePub Volumes • 569 Chapters ({totalChaptersReadCount} Read)
+                    </div>
+                  </div>
                 </div>
+                <ChevronDown
+                  className={`w-5 h-5 ${ui.accentBrassText} shrink-0 transition-transform ${
+                    activeHomeMenuSection === 'TEXTBOOKS' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
 
-                <div className="lg:col-span-4 flex flex-col gap-2.5">
+              {activeHomeMenuSection === 'TEXTBOOKS' && (
+                <div className={`p-4 border-t ${ui.border} ${ui.wellBg} space-y-2.5 max-h-[520px] overflow-y-auto`}>
+                  {COMPLETE_19_LIBRARY_BOOKS_VAULT.map((book, bIdx) => {
+                    const bookPct = getBookProgressPercent(book);
+                    const doneChaps = book.chapters.filter(
+                      (_, cIdx) => (chapterReadProgressMap[`${book.bookId}_CH_${cIdx}`] || 0) > 0
+                    ).length;
+                    return (
+                      <div
+                        key={book.bookId}
+                        onClick={() =>
+                          handleOpenStandaloneBookChapter(
+                            book.bookId,
+                            book.chapters.length > 1 ? 1 : 0,
+                            false
+                          )
+                        }
+                        className={`p-3.5 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer group transition shadow-sm`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          {book.coverImageUrl ? (
+                            <img
+                              src={book.coverImageUrl}
+                              alt={book.title}
+                              className="w-11 h-16 object-cover rounded-lg border border-[#D6CBB5] shrink-0 bg-[#EBE3D2]"
+                            />
+                          ) : (
+                            <div className="w-11 h-16 rounded-lg bg-[#0E4D34] text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+                              VOL {bIdx + 1}
+                            </div>
+                          )}
+                          <div className="min-w-0 space-y-1">
+                            <div className="text-[10px] font-mono font-bold text-[#B8731A]">
+                              BOOK {bIdx + 1} OF 19 • MODULES {book.relatedModuleIds.join(', ')}
+                            </div>
+                            <div
+                              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                              className="text-sm font-bold truncate group-hover:text-[#0E4D34]"
+                            >
+                              {book.title}
+                            </div>
+                            <div className={`text-[11px] font-mono ${ui.muted}`}>
+                              {doneChaps}/{book.chapters.length} Chapters • {bookPct}% Read
+                            </div>
+                          </div>
+                        </div>
+
+                        <span className="px-3 py-1.5 rounded-xl bg-[#0E4D34] text-white text-xs font-bold shrink-0">
+                          Open ePub →
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* =================================================================
+                BUTTON 2: LESSONS (Click to expand 10-Module & 228-Lesson breakdown under it)
+               ================================================================= */}
+            <div className={`rounded-2xl ${ui.cardBg} border-2 ${ui.border} overflow-hidden shadow-sm`}>
+              <button
+                onClick={() =>
+                  setActiveHomeMenuSection((prev) =>
+                    prev === 'LESSONS' ? 'NONE' : 'LESSONS'
+                  )
+                }
+                className="w-full p-5 flex items-center justify-between gap-4 cursor-pointer hover:bg-[#0E4D34]/5 transition text-left"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-[#0E4D34] text-[#FFFDF9] flex items-center justify-center shrink-0 shadow-sm">
+                    <GraduationCap className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div
+                      style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                      className="text-lg font-bold"
+                    >
+                      Lessons
+                    </div>
+                    <div className={`text-xs font-mono ${ui.muted}`}>
+                      10 Course Modules • {completedLessonsCount}/{totalUnitsCount} Lessons ({Math.round((completedLessonsCount / Math.max(1, totalUnitsCount)) * 100)}%)
+                    </div>
+                  </div>
+                </div>
+                <ChevronDown
+                  className={`w-5 h-5 ${ui.accentEmeraldText} shrink-0 transition-transform ${
+                    activeHomeMenuSection === 'LESSONS' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {activeHomeMenuSection === 'LESSONS' && (
+                <div className={`p-4 border-t ${ui.border} ${ui.wellBg} space-y-2.5 max-h-[540px] overflow-y-auto`}>
+                  {/* Quick Resume Active Lesson Pill */}
                   <button
                     onClick={() => setMainSection('CLASSROOM')}
-                    className="w-full py-3.5 px-5 rounded-2xl bg-[#C88A2B] hover:bg-[#DFA03B] text-[#0C221A] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg transition"
+                    className="w-full p-3.5 rounded-xl bg-[#0C221A] text-[#FFFDF9] border border-[#C88A2B] flex items-center justify-between gap-3 cursor-pointer"
                   >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>Continue Lesson →</span>
+                    <div className="min-w-0 text-left">
+                      <div className="text-[10px] font-mono font-bold uppercase text-[#E5A93C]">
+                        RESUME ACTIVE LESSON • {activeModule.code}
+                      </div>
+                      <div
+                        style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                        className="text-sm font-bold truncate"
+                      >
+                        Lesson {fullUnit.unitNumber}: {fullUnit.title}
+                      </div>
+                    </div>
+                    <span className="px-3 py-1.5 rounded-lg bg-[#C88A2B] text-[#0C221A] text-xs font-extrabold shrink-0">
+                      Resume →
+                    </span>
                   </button>
 
-                  {currentApplicableBookChapter && (
-                    <button
-                      onClick={() =>
-                        handleOpenStandaloneBookChapter(
-                          currentApplicableBookChapter.book.bookId,
-                          currentApplicableBookChapter.chapterIdx,
-                          true,
-                          safeApplicableIdx
-                        )
-                      }
-                      className="w-full py-3 px-4 rounded-2xl bg-[#14382A] hover:bg-[#1B4B38] border border-[#C88A2B]/60 text-[#FFFDF9] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition"
-                    >
-                      <BookOpen className="w-4 h-4 text-[#E5A93C]" />
-                      <span>Open Fullscreen ePub Chapter</span>
-                    </button>
-                  )}
+                  {/* 10 Modules Accordion Breakdown with Lessons & Linked Books */}
+                  {visibleModules.map((mod) => {
+                    const isModOpen = homeExpandedModuleId === mod.moduleId;
+                    const modProg = getModuleProgressPercent(mod.moduleId);
+                    const modBooks = getApplicableBookChapters(mod.moduleId, 0);
+
+                    return (
+                      <div
+                        key={mod.moduleId}
+                        className={`rounded-xl ${ui.cardBg} border ${ui.border} overflow-hidden`}
+                      >
+                        <button
+                          onClick={() =>
+                            setHomeExpandedModuleId(isModOpen ? '' : mod.moduleId)
+                          }
+                          className="w-full p-3.5 text-left flex items-center justify-between gap-3 cursor-pointer hover:bg-[#0E4D34]/5"
+                        >
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center justify-between text-[10px] font-mono font-bold">
+                              <span className={ui.accentBrassText}>
+                                MODULE {mod.moduleNumber} • {mod.code}
+                              </span>
+                              <span className={ui.accentEmeraldText}>
+                                {modProg.done}/{modProg.total} Lessons ({modProg.pct}%)
+                              </span>
+                            </div>
+                            <div
+                              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                              className="text-sm font-bold truncate"
+                            >
+                              {mod.title}
+                            </div>
+                            <div className={`h-1.5 w-full rounded-full ${ui.wellBg} overflow-hidden`}>
+                              <div
+                                className="h-full bg-[#0E4D34]"
+                                style={{ width: `${modProg.pct}%` }}
+                              />
+                            </div>
+                          </div>
+                          <ChevronDown
+                            className={`w-4 h-4 ${ui.muted} shrink-0 transition-transform ${
+                              isModOpen ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+
+                        {isModOpen && (
+                          <div className={`p-3 pt-2 border-t ${ui.border} ${ui.wellBg} space-y-1.5`}>
+                            {modBooks[0] && (
+                              <button
+                                onClick={() =>
+                                  handleOpenStandaloneBookChapter(
+                                    modBooks[0].book.bookId,
+                                    modBooks[0].chapterIdx,
+                                    false
+                                  )
+                                }
+                                className="w-full p-2.5 rounded-lg bg-[#0C221A] text-[#FFFDF9] border border-[#C88A2B]/60 flex items-center justify-between gap-2 text-xs cursor-pointer"
+                              >
+                                <span className="truncate font-mono text-[11px] text-[#E5A93C]">
+                                  Companion Book: {modBooks[0].book.title} (Ch. {modBooks[0].chapterNumber})
+                                </span>
+                                <span className="px-2 py-0.5 rounded bg-[#C88A2B] text-[#0C221A] font-bold text-[10px] shrink-0">
+                                  Open Book
+                                </span>
+                              </button>
+                            )}
+
+                            {mod.units.map((u) => {
+                              const isDone =
+                                progressMap[u.unitId] &&
+                                progressMap[u.unitId].checkpoint !== 'UNSTARTED';
+                              return (
+                                <button
+                                  key={u.unitId}
+                                  onClick={() => handleSelectUnit(mod.moduleId, u.unitId)}
+                                  className={`w-full text-left px-3 py-2 rounded-lg ${ui.cardBg} border ${ui.border} hover:bg-[#0E4D34] hover:text-white text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer group`}
+                                >
+                                  <span className="truncate">
+                                    <strong className={`font-mono ${ui.accentBrassText} group-hover:text-[#E5A93C] mr-1.5`}>
+                                      {u.unitNumber}
+                                    </strong>
+                                    {u.title}
+                                  </span>
+                                  {isDone ? (
+                                    <span className="font-mono text-[10px] text-[#0E4D34] group-hover:text-white flex items-center gap-1 shrink-0">
+                                      <CheckCircle2 className="w-3.5 h-3.5" /> 100%
+                                    </span>
+                                  ) : (
+                                    <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              </div>
+              )}
             </div>
 
-            {/* 3 Architectural Bento Pillars (Distinct Editorial Cards) */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {/* Pillar I: 10 Course Modules & 228 Granular Lessons */}
-              <div
-                onClick={() => setMainSection('COURSE_MODULES')}
-                className={`p-6 rounded-3xl ${ui.cardBg} border-2 ${ui.border} hover:border-[#0E4D34] flex flex-col justify-between gap-5 cursor-pointer group transition shadow-sm hover:shadow-md`}
+            {/* =================================================================
+                BUTTON 3: FLASHCARDS (Click to expand interactive Flashcard Deck & Lesson Breakdown under it)
+               ================================================================= */}
+            <div className={`rounded-2xl ${ui.cardBg} border-2 ${ui.border} overflow-hidden shadow-sm`}>
+              <button
+                onClick={() =>
+                  setActiveHomeMenuSection((prev) =>
+                    prev === 'FLASHCARDS' ? 'NONE' : 'FLASHCARDS'
+                  )
+                }
+                className="w-full p-5 flex items-center justify-between gap-4 cursor-pointer hover:bg-[#0E4D34]/5 transition text-left"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className={`font-mono text-xs font-extrabold uppercase tracking-widest ${ui.accentBrassText}`}>
-                      PILLAR I • CURRICULUM
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-[#0C221A] text-[#E5A93C] border border-[#C88A2B] flex items-center justify-center shrink-0 shadow-sm">
+                    <Award className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div
+                      style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                      className="text-lg font-bold"
+                    >
+                      Flashcards
+                    </div>
+                    <div className={`text-xs font-mono ${ui.muted}`}>
+                      228 Active Recall Cards • {dueFlashcardUnits.length > 0 ? `${dueFlashcardUnits.length} Due for Review` : 'Click to Practice Any Card'}
+                    </div>
+                  </div>
+                </div>
+                <ChevronDown
+                  className={`w-5 h-5 ${ui.accentBrassText} shrink-0 transition-transform ${
+                    activeHomeMenuSection === 'FLASHCARDS' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {activeHomeMenuSection === 'FLASHCARDS' && (
+                <div className={`p-4 border-t ${ui.border} ${ui.wellBg} space-y-3`}>
+                  {/* Flashcard Selector Dropdown across all 228 lessons */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-mono font-bold uppercase text-[#0E4D34]">
+                      Select Lesson Flashcard:
                     </span>
-                    <div className="w-10 h-10 rounded-xl bg-[#0E4D34] text-[#FFFDF9] flex items-center justify-center shadow-sm">
-                      <GraduationCap className="w-5 h-5" />
+                    <select
+                      value={activeDueFlashcardUnit.unitId}
+                      onChange={(e) => {
+                        setHomeSelectedFlashcardUnitId(e.target.value);
+                        setFlashcardAnswerRevealed(false);
+                      }}
+                      aria-label="Select Flashcard"
+                      className={`flex-1 min-w-[220px] ${ui.cardBg} border ${ui.border} rounded-xl px-3 py-1.5 text-xs font-bold`}
+                    >
+                      {allFlatUnits.map((u) => (
+                        <option key={u.unitId} value={u.unitId}>
+                          {u.moduleCode} • Lesson {u.unitNumber}: {u.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Inline Click-to-Flip Flashcard right inside the section */}
+                  <div
+                    onClick={() => setFlashcardAnswerRevealed((prev) => !prev)}
+                    className={`min-h-[210px] p-5 rounded-2xl border-2 transition cursor-pointer flex flex-col justify-between select-none shadow-sm ${
+                      flashcardAnswerRevealed
+                        ? 'bg-[#0C221A] border-[#C88A2B] text-[#FFFDF9]'
+                        : `${ui.cardBg} border-[#0E4D34] hover:border-[#B8731A]`
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-mono uppercase">
+                      <span
+                        className={
+                          flashcardAnswerRevealed
+                            ? 'text-[#E5A93C] font-bold'
+                            : 'text-[#0E4D34] font-bold'
+                        }
+                      >
+                        {flashcardAnswerRevealed
+                          ? 'ANSWER REVEALED'
+                          : `FLASHCARD (${activeDueFlashcardUnit.unitNumber}) — CLICK TO SEE ANSWER`}
+                      </span>
+                      <RotateCcw className="w-3.5 h-3.5 opacity-75" />
+                    </div>
+
+                    {!flashcardAnswerRevealed ? (
+                      <div className="my-auto py-3 space-y-2">
+                        <p
+                          style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                          className="text-base font-bold leading-snug"
+                        >
+                          What is the governing statutory rule, formula, and memory structure for "
+                          {activeDueFlashcardUnit.title}"?
+                        </p>
+                        <p className={`text-xs font-mono ${ui.muted}`}>
+                          Topics: {activeDueFlashcardUnit.coreTopics.slice(0, 3).join(' • ')}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="my-auto py-3 space-y-2.5">
+                        <div className="p-2.5 rounded-xl bg-[#0E4D34]/50 border border-[#C88A2B] font-mono text-xs font-bold text-[#E5A93C]">
+                          {activeDueFlashcardUnit.statutoryOrFormulaAnchor}
+                        </div>
+                        <div className="text-xs font-mono text-[#52D19C]">
+                          <strong>Memory Code:</strong> {activeDueFlashcardUnit.acrosticMnemonic}
+                        </div>
+                        <p className="text-xs text-[#F5F0E6]/90 leading-relaxed">
+                          {activeDueFlashcardUnit.streetScenarioSummary}
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="text-[11px] font-mono text-center opacity-75 pt-2 border-t border-current/15">
+                      {flashcardAnswerRevealed
+                        ? 'Click card to flip back to question'
+                        : 'Click anywhere on this flashcard to reveal the answer'}
                     </div>
                   </div>
 
-                  <h2
-                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                    className="text-xl font-bold group-hover:text-[#0E4D34] transition"
-                  >
-                    10 Course Modules
-                  </h2>
-
-                  <p className={`text-xs ${ui.muted} leading-relaxed`}>
-                    All 228 granular NQF Level 5 lessons with per-module progress tracking,
-                    cross-book chapter links, and dual-host audio lectures.
-                  </p>
+                  {flashcardAnswerRevealed && (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        onClick={() =>
+                          handleCompleteFlashcardReview(activeDueFlashcardUnit.unitId, false)
+                        }
+                        className={`py-2.5 px-4 rounded-xl ${ui.cardBg} border ${ui.border} font-bold text-xs cursor-pointer`}
+                      >
+                        Review Again Later
+                      </button>
+                      <button
+                        onClick={() =>
+                          handleCompleteFlashcardReview(activeDueFlashcardUnit.unitId, true)
+                        }
+                        className="py-2.5 px-4 rounded-xl bg-[#0E4D34] text-white font-extrabold text-xs cursor-pointer"
+                      >
+                        Got It — Mark Retained ✓
+                      </button>
+                    </div>
+                  )}
                 </div>
+              )}
+            </div>
 
-                <div className="space-y-2 pt-3 border-t border-[#D6CBB5]/60">
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className={ui.muted}>228 Lessons</span>
-                    <span className={`font-bold ${ui.accentEmeraldText}`}>
-                      {Math.round((completedLessonsCount / Math.max(1, totalUnitsCount)) * 100)}% Complete
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs font-bold text-[#0E4D34] pt-1">
-                    <span>Open Module Directory</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Pillar II: 19 Standalone ePub Textbooks (Fullscreen Apple Books / Moon+ Reader Pro) */}
-              <div
-                onClick={() => handleOpenBookshelf()}
-                className={`p-6 rounded-3xl ${ui.cardBg} border-2 ${ui.border} hover:border-[#B8731A] flex flex-col justify-between gap-5 cursor-pointer group transition shadow-sm hover:shadow-md`}
+            {/* =================================================================
+                BUTTON 4: CALCULATORS & LABS (Click to expand the 10-Module Simulator selection under it)
+               ================================================================= */}
+            <div className={`rounded-2xl ${ui.cardBg} border-2 ${ui.border} overflow-hidden shadow-sm`}>
+              <button
+                onClick={() =>
+                  setActiveHomeMenuSection((prev) =>
+                    prev === 'CALCULATORS' ? 'NONE' : 'CALCULATORS'
+                  )
+                }
+                className="w-full p-5 flex items-center justify-between gap-4 cursor-pointer hover:bg-[#0E4D34]/5 transition text-left"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className={`font-mono text-xs font-extrabold uppercase tracking-widest ${ui.accentEmeraldText}`}>
-                      PILLAR II • EPUB CODEX
-                    </span>
-                    <div className="w-10 h-10 rounded-xl bg-[#B8731A] text-[#FFFDF9] flex items-center justify-center shadow-sm">
-                      <Library className="w-5 h-5" />
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-[#14382A] text-[#52D19C] border border-[#0E4D34] flex items-center justify-center shrink-0 shadow-sm">
+                    <Calculator className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div
+                      style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                      className="text-lg font-bold"
+                    >
+                      Calculators & Simulators
+                    </div>
+                    <div className={`text-xs font-mono ${ui.muted}`}>
+                      10 Interactive Quantitative, Financial & SA Law Labs
                     </div>
                   </div>
-
-                  <h2
-                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                    className="text-xl font-bold group-hover:text-[#B8731A] transition"
-                  >
-                    19 Standalone ePubs
-                  </h2>
-
-                  <p className={`text-xs ${ui.muted} leading-relaxed`}>
-                    Fullscreen Apple Books & Moon+ Reader Pro suite with Aa typography, 5 themes,
-                    inline figures, highlights, search, and hands-free auto-scroll.
-                  </p>
                 </div>
+                <ChevronDown
+                  className={`w-5 h-5 ${ui.accentEmeraldText} shrink-0 transition-transform ${
+                    activeHomeMenuSection === 'CALCULATORS' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
 
-                <div className="space-y-2 pt-3 border-t border-[#D6CBB5]/60">
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className={ui.muted}>569 Chapters • 407 Figures</span>
-                    <span className={`font-bold ${ui.accentBrassText}`}>19 Volumes</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs font-bold text-[#B8731A] pt-1">
-                    <span>Launch Fullscreen ePub Press</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </div>
+              {activeHomeMenuSection === 'CALCULATORS' && (
+                <div className={`p-4 border-t ${ui.border} ${ui.wellBg} grid grid-cols-1 sm:grid-cols-2 gap-2`}>
+                  {visibleModules.map((m) => (
+                    <button
+                      key={m.moduleId}
+                      onClick={() => {
+                        setSelectedModuleId(m.moduleId);
+                        setMainSection('CALCULATOR_LABS');
+                      }}
+                      className={`p-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] text-left flex items-center justify-between gap-2 cursor-pointer group`}
+                    >
+                      <div className="min-w-0">
+                        <div className={`text-[10px] font-mono font-bold ${ui.accentBrassText}`}>
+                          MODULE {m.moduleNumber} LAB • {m.code}
+                        </div>
+                        <div className="text-xs font-bold truncate group-hover:text-[#0E4D34]">
+                          {m.title}
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 shrink-0 text-[#0E4D34]" />
+                    </button>
+                  ))}
                 </div>
-              </div>
-
-              {/* Pillar III: Interactive Quantitative & Statutory Labs */}
-              <div
-                onClick={() => setMainSection('CALCULATOR_LABS')}
-                className={`p-6 rounded-3xl ${ui.cardBg} border-2 ${ui.border} hover:border-[#0E4D34] flex flex-col justify-between gap-5 cursor-pointer group transition shadow-sm hover:shadow-md`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className={`font-mono text-xs font-extrabold uppercase tracking-widest ${ui.accentBrassText}`}>
-                      PILLAR III • SIMULATORS
-                    </span>
-                    <div className="w-10 h-10 rounded-xl bg-[#0C221A] text-[#E5A93C] border border-[#C88A2B] flex items-center justify-center shadow-sm">
-                      <Calculator className="w-5 h-5" />
-                    </div>
-                  </div>
-
-                  <h2
-                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                    className="text-xl font-bold group-hover:text-[#0E4D34] transition"
-                  >
-                    Quantitative & Law Labs
-                  </h2>
-
-                  <p className={`text-xs ${ui.muted} leading-relaxed`}>
-                    Live interactive sandbox calculators for 15% VAT, Break-Even CVP, Companies Act
-                    s19/s22, BCEA Overtime, NCA In Duplum, EOQ, EVM, and Elasticity.
-                  </p>
-                </div>
-
-                <div className="space-y-2 pt-3 border-t border-[#D6CBB5]/60">
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className={ui.muted}>10 Interactive Labs</span>
-                    <span className={`font-bold ${ui.accentEmeraldText}`}>ZAR / SA Statutes</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs font-bold text-[#0E4D34] pt-1">
-                    <span>Open Simulator Workbench</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
           </div>
         )}
