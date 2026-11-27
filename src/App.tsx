@@ -1,15 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
   CheckCircle2,
   GraduationCap,
   ChevronRight,
-  ChevronLeft,
   ChevronDown,
   Menu,
   X,
   Calculator,
-  ArrowLeft,
   RotateCcw,
   Sun,
   Moon,
@@ -80,7 +78,6 @@ function getApplicableBookChapters(
 
 export default function App() {
   const [showSplash, setShowSplash] = useState<boolean>(true);
-  // Starts at the NEW Course Selector main screen before the Course Main Menu!
   const [mainSection, setMainSection] = useState<MainSectionId>('COURSE_SELECTOR');
   const [appearance, setAppearance] = useState<EditorialAppearance>(() => {
     try {
@@ -96,13 +93,13 @@ export default function App() {
 
   const [activeApplicableBookIdx, setActiveApplicableBookIdx] = useState<number>(0);
 
-  // Standalone ePub state
+  // Standalone Book Reader state
   const [selectedEpubBookId, setSelectedEpubBookId] = useState<string | undefined>(undefined);
   const [selectedEpubChapIdx, setSelectedEpubChapIdx] = useState<number | undefined>(undefined);
   const [startEpubInShelf, setStartEpubInShelf] = useState<boolean>(true);
   const [cameFromCourseLesson, setCameFromCourseLesson] = useState<boolean>(false);
 
-  // Top-Right Burger Menu (<= 3 clicks to get anywhere in the app)
+  // Persistent Top-Right Burger Menu (Icon-Only — <= 3 clicks to anywhere!)
   const [burgerOpen, setBurgerOpen] = useState<boolean>(false);
   const [burgerCategory, setBurgerCategory] = useState<'MODULES' | 'BOOKS'>('MODULES');
   const [burgerExpandedId, setBurgerExpandedId] = useState<string>('M01');
@@ -110,9 +107,12 @@ export default function App() {
   const [expandedModuleListId, setExpandedModuleListId] = useState<string>('M01');
   const [activeClassTab, setActiveClassTab] = useState<ClassTabId>('TAB_1_THE_CLASS');
 
-  // Flashcards state (Dedicated page only — NEVER persists as a floating button on other pages!)
+  // Flashcards state
   const [homeSelectedFlashcardUnitId, setHomeSelectedFlashcardUnitId] = useState<string>('');
   const [flashcardAnswerRevealed, setFlashcardAnswerRevealed] = useState<boolean>(false);
+
+  // Screen-Edge Drag Ref for Forward/Backward navigation
+  const edgeDragRef = useRef<{ x: number; y: number; edge: 'LEFT' | 'RIGHT' | 'MIDDLE' } | null>(null);
 
   const [progressMap, setProgressMap] = useState<Record<string, UnitConsolidationProgress>>(() => {
     try {
@@ -147,6 +147,8 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_EDITORIAL_THEME, appearance);
+    document.body.style.backgroundColor =
+      appearance === 'EXECUTIVE_CARBON' ? '#111715' : '#F5F0E6';
   }, [appearance]);
 
   const effectiveNow = Date.now();
@@ -365,6 +367,47 @@ export default function App() {
     handleSelectUnit(flatUnits[nextIdx].moduleId, flatUnits[nextIdx].unitId);
   };
 
+  // Dedicated Left/Right 24px Screen-Edge Swipe Handler (Never hijacks vertical scrolling!)
+  const handleEdgePointerDown = (clientX: number, clientY: number) => {
+    if (mainSection === 'STANDALONE_BOOKS' && !startEpubInShelf) return;
+    const w = window.innerWidth || 390;
+    if (clientX > 36 && clientX < w - 36) {
+      edgeDragRef.current = null;
+      return;
+    }
+    const edge: 'LEFT' | 'RIGHT' = clientX <= 36 ? 'LEFT' : 'RIGHT';
+    edgeDragRef.current = { x: clientX, y: clientY, edge };
+  };
+
+  const handleEdgePointerUp = (clientX: number, clientY: number) => {
+    if (!edgeDragRef.current) return;
+    const { x: startX, y: startY, edge } = edgeDragRef.current;
+    edgeDragRef.current = null;
+    const dx = clientX - startX;
+    const dy = clientY - startY;
+
+    if (Math.abs(dx) < 35 || Math.abs(dx) < Math.abs(dy) * 1.1) return;
+
+    // Drag right from Left Edge -> Back / Previous
+    if (dx > 0 && (edge === 'LEFT' || Math.abs(dx) > 75)) {
+      if (mainSection === 'CLASSROOM') {
+        handleStepUnit('PREV');
+      } else if (mainSection === 'MAIN_MENU') {
+        setMainSection('COURSE_SELECTOR');
+      } else if (mainSection !== 'COURSE_SELECTOR') {
+        setMainSection('MAIN_MENU');
+      }
+    }
+    // Drag left from Right Edge -> Forward / Next
+    else if (dx < 0 && (edge === 'RIGHT' || Math.abs(dx) > 75)) {
+      if (mainSection === 'CLASSROOM') {
+        handleStepUnit('NEXT');
+      } else if (mainSection === 'COURSE_SELECTOR') {
+        setMainSection('MAIN_MENU');
+      }
+    }
+  };
+
   const CLASS_TABS: { id: ClassTabId; label: string }[] = [
     { id: 'TAB_1_THE_CLASS', label: 'I. Lecture & Books' },
     { id: 'TAB_2_MEMORY_PALACE', label: 'II. Memory Palace' },
@@ -401,358 +444,238 @@ export default function App() {
 
   return (
     <div
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        if (t) handleEdgePointerDown(t.clientX, t.clientY);
+      }}
+      onTouchEnd={(e) => {
+        const t = e.changedTouches[0];
+        if (t) handleEdgePointerUp(t.clientX, t.clientY);
+      }}
+      onMouseDown={(e) => handleEdgePointerDown(e.clientX, e.clientY)}
+      onMouseUp={(e) => handleEdgePointerUp(e.clientX, e.clientY)}
       style={{ touchAction: 'pan-y' }}
       className={`${
         isLockedScreen
           ? 'fixed inset-0 h-dvh overflow-hidden'
-          : 'min-h-screen overflow-x-hidden'
+          : 'min-h-dvh overflow-x-hidden'
       } w-full max-w-full flex flex-col ${ui.canvasBg} ${ui.ink} font-sans transition-colors`}
     >
       {/* 3D British Racing Green & Burnished Brass Codex Splash Screen */}
       {showSplash && <BookOpeningSplash onComplete={() => setShowSplash(false)} />}
 
       {/* =====================================================================
-          MINIMALIST TOP MASTHEAD (Lowered below camera bevel / Dynamic Island safe area)
+          PERSISTENT ICON-ONLY BURGER MENU BUTTON (Top-Right, Lowered Below Camera Bevel,
+          Same Screen Color All the Way Top-to-Bottom — Zero Top Header Bar!)
          ===================================================================== */}
-      <header className="sticky top-0 z-40 bg-[#0C221A] text-[#F5F0E6] border-b border-[#C88A2B] shadow-sm safe-top-header">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
-          <button
-            onClick={() => {
-              setMainSection('COURSE_SELECTOR');
-              setBurgerOpen(false);
-            }}
-            className="flex items-center gap-2.5 cursor-pointer group text-left"
-          >
-            <img
-              src="/icon.svg"
-              alt="LOCUS"
-              className="w-7 h-7 rounded-md border border-[#C88A2B] bg-[#081711] p-0.5"
-            />
-            <span
-              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-              className="text-base font-bold tracking-wider text-[#FFFDF9] group-hover:text-[#E5A93C] transition"
-            >
-              LOCUS
-            </span>
-          </button>
-
-          <div className="flex items-center gap-1.5">
-            {mainSection === 'MAIN_MENU' && (
-              <button
-                onClick={() => setMainSection('COURSE_SELECTOR')}
-                className="px-2.5 py-1 rounded-lg bg-[#14382A] border border-[#285240] hover:border-[#E5A93C] text-[11px] font-semibold text-[#FFFDF9] flex items-center gap-1 cursor-pointer"
-              >
-                <ArrowLeft className="w-3 h-3 text-[#E5A93C]" />
-                <span>Courses</span>
-              </button>
-            )}
-
-            {mainSection !== 'COURSE_SELECTOR' && mainSection !== 'MAIN_MENU' && (
-              <button
-                onClick={() => setMainSection('MAIN_MENU')}
-                className="px-2.5 py-1 rounded-lg bg-[#14382A] border border-[#285240] hover:border-[#E5A93C] text-[11px] font-semibold text-[#FFFDF9] flex items-center gap-1 cursor-pointer"
-              >
-                <ArrowLeft className="w-3 h-3 text-[#E5A93C]" />
-                <span>Menu</span>
-              </button>
-            )}
-
-            {/* 1-Tap Dark/Light Mode Switcher (Applies to EVERYTHING including Index & Books!) */}
-            <button
-              onClick={() =>
-                setAppearance((prev) =>
-                  prev === 'EDITORIAL_PAPER' ? 'EXECUTIVE_CARBON' : 'EDITORIAL_PAPER'
-                )
-              }
-              className="px-2 py-1 rounded-lg bg-[#14382A] border border-[#285240] hover:border-[#C88A2B] text-[11px] font-semibold text-[#F5F0E6] flex items-center gap-1 cursor-pointer"
-              title="Toggle Light / Dark Mode"
-            >
-              {isCarbon ? (
-                <>
-                  <Sun className="w-3 h-3 text-[#E5A93C]" />
-                  <span>Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-3 h-3 text-[#E5A93C]" />
-                  <span>Dark</span>
-                </>
-              )}
-            </button>
-
-            {/* TOP-RIGHT BURGER INDEX BUTTON */}
-            <button
-              onClick={() => setBurgerOpen((prev) => !prev)}
-              aria-label="Open Navigation Menu"
-              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                burgerOpen
-                  ? 'bg-[#C88A2B] text-[#0C221A] border-[#FFFDF9]'
-                  : 'bg-[#14382A] text-[#FFFDF9] border-[#285240] hover:border-[#C88A2B]'
-              }`}
-            >
-              {burgerOpen ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5" />}
-              <span>Index</span>
-            </button>
-          </div>
-        </div>
-      </header>
+      <div className="fixed top-0 right-0 z-50 pr-3 sm:pr-5 safe-top-header pointer-events-none">
+        <button
+          onClick={() => setBurgerOpen((prev) => !prev)}
+          aria-label="Open Navigation Menu"
+          title="Navigation Menu"
+          className={`mt-1.5 w-9 h-9 rounded-xl border flex items-center justify-center transition cursor-pointer pointer-events-auto shadow-sm ${
+            burgerOpen
+              ? 'bg-[#0E4D34] text-white border-[#C88A2B]'
+              : `${ui.cardBg} ${ui.ink} ${ui.border} hover:border-[#0E4D34]`
+          }`}
+        >
+          {burgerOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+        </button>
+      </div>
 
       {/* =====================================================================
-          TOP-RIGHT BURGER NAVIGATION DRAWER (FULLY THEMED WITH DARK MODE `ui.*`!)
+          TOP-RIGHT BURGER NAVIGATION MENU (A real, clean, functional App Menu!)
+          Every item performs an immediate navigation action + optional quick jump!
          ===================================================================== */}
       {burgerOpen && (
         <div
           onClick={() => setBurgerOpen(false)}
-          className="fixed inset-0 z-50 bg-black/75 flex justify-end"
+          className="fixed inset-0 z-50 bg-black/70 flex justify-end"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-md ${ui.cardBg} border-l ${ui.border} h-full flex flex-col overflow-hidden shadow-2xl ${ui.ink}`}
+            className={`w-full max-w-sm ${ui.cardBg} border-l ${ui.border} h-full flex flex-col overflow-hidden shadow-2xl ${ui.ink}`}
           >
-            <div className="p-3.5 border-b border-[#285240] bg-[#0C221A] text-[#FFFDF9] flex items-center justify-between gap-2 shrink-0 safe-top-header">
-              <div>
-                <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#E5A93C]">
-                  3-CLICK MASTER INDEX
-                </div>
-                <div
+            {/* Menu Header */}
+            <div className={`px-4 pb-3 pt-2 border-b ${ui.border} ${ui.canvasBg} flex items-center justify-between gap-2 shrink-0 safe-top-header`}>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/icon.svg"
+                  alt="LOCUS"
+                  className="w-6 h-6 rounded-md border border-[#C88A2B] bg-[#081711] p-0.5"
+                />
+                <span
                   style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                  className="text-sm font-bold"
+                  className="text-base font-bold"
                 >
-                  Jump Anywhere in ≤ 3 Clicks
-                </div>
+                  Menu
+                </span>
               </div>
-              <button
-                onClick={() => setBurgerOpen(false)}
-                className="p-1.5 rounded-lg bg-[#14382A] border border-[#285240] text-white cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+
+              <div className="flex items-center gap-1.5 mr-11">
+                <button
+                  onClick={() =>
+                    setAppearance((prev) =>
+                      prev === 'EDITORIAL_PAPER' ? 'EXECUTIVE_CARBON' : 'EDITORIAL_PAPER'
+                    )
+                  }
+                  className={`px-2.5 py-1 rounded-lg ${ui.cardBg} border ${ui.border} text-[11px] font-semibold flex items-center gap-1 cursor-pointer`}
+                  title="Toggle Light / Dark Mode"
+                >
+                  {isCarbon ? (
+                    <>
+                      <Sun className="w-3.5 h-3.5 text-[#E5A93C]" />
+                      <span>Light Mode</span>
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="w-3.5 h-3.5 text-[#B8731A]" />
+                      <span>Dark Mode</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
-            {/* 1-Click Top Destination Shortcuts */}
-            <div className={`p-2.5 border-b ${ui.border} ${ui.wellBg} grid grid-cols-4 gap-1.5 shrink-0 text-[11px]`}>
+            {/* Real Navigation Menu Items */}
+            <div className={`flex-1 overflow-y-auto p-3.5 space-y-2 ${ui.canvasBg}`}>
+              {/* 1. Choose Course */}
               <button
                 onClick={() => {
                   setMainSection('COURSE_SELECTOR');
                   setBurgerOpen(false);
                 }}
-                className={`py-1.5 px-2 rounded-lg ${ui.cardBg} border ${ui.border} font-semibold cursor-pointer truncate`}
+                className={`w-full px-3.5 py-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer text-left transition`}
               >
-                Courses
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-[#0E4D34] text-white flex items-center justify-center shrink-0">
+                    <GraduationCap className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold">Choose Course</div>
+                    <div className={`text-[10px] font-mono ${ui.muted}`}>Switch Active Qualification</div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
+
+              {/* 2. Course Menu */}
               <button
                 onClick={() => {
                   setMainSection('MAIN_MENU');
                   setBurgerOpen(false);
                 }}
-                className={`py-1.5 px-2 rounded-lg ${ui.cardBg} border ${ui.border} font-semibold cursor-pointer truncate`}
+                className={`w-full px-3.5 py-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer text-left transition`}
               >
-                Menu
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-[#0C221A] text-[#E5A93C] border border-[#C88A2B] flex items-center justify-center shrink-0">
+                    <Menu className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold">Course Menu</div>
+                    <div className={`text-[10px] font-mono ${ui.muted}`}>Main Course Sections</div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
+
+              {/* 3. Textbooks (19 Volumes) — Opens the 19-Book Library Shelf Page Directly! */}
               <button
                 onClick={() => handleOpenBookshelf()}
-                className="py-1.5 px-2 rounded-lg bg-[#0E4D34] text-white font-semibold cursor-pointer truncate"
+                className={`w-full px-3.5 py-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#B8731A] flex items-center justify-between gap-3 cursor-pointer text-left transition`}
               >
-                Books
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-[#B8731A] text-white flex items-center justify-center shrink-0">
+                    <Library className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold">Textbooks</div>
+                    <div className={`text-[10px] font-mono ${ui.muted}`}>Open All 19 Books (569 Chapters)</div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
+
+              {/* 4. Lessons (10 Modules • 228 Lessons) — Opens the Modules & Lessons Page Directly! */}
               <button
                 onClick={() => {
+                  setMainSection('COURSE_MODULES');
+                  setBurgerOpen(false);
+                }}
+                className={`w-full px-3.5 py-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer text-left transition`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-[#0E4D34] text-white flex items-center justify-center shrink-0">
+                    <BookOpen className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold">Lessons</div>
+                    <div className={`text-[10px] font-mono ${ui.muted}`}>
+                      10 Modules • {completedLessonsCount}/{totalUnitsCount} Completed
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 opacity-60" />
+              </button>
+
+              {/* 5. Flashcards (228 Active Recall Cards) */}
+              <button
+                onClick={() => {
+                  setFlashcardAnswerRevealed(false);
                   setMainSection('FLASHCARDS_PAGE');
                   setBurgerOpen(false);
                 }}
-                className={`py-1.5 px-2 rounded-lg ${ui.cardBg} border ${ui.border} font-semibold cursor-pointer truncate`}
+                className={`w-full px-3.5 py-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#C88A2B] flex items-center justify-between gap-3 cursor-pointer text-left transition`}
               >
-                Cards
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-[#0C221A] text-[#E5A93C] border border-[#C88A2B] flex items-center justify-center shrink-0">
+                    <Award className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold">Flashcards</div>
+                    <div className={`text-[10px] font-mono ${ui.muted}`}>228 Active Recall Cards</div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
-            </div>
 
-            {/* Category Switcher: 10 Course Modules vs 19 Standalone Books */}
-            <div className={`p-2.5 border-b ${ui.border} ${ui.cardBg} grid grid-cols-2 gap-1.5 shrink-0`}>
+              {/* 6. Calculators & Simulators (10 Labs) */}
               <button
                 onClick={() => {
-                  setBurgerCategory('MODULES');
-                  setBurgerExpandedId('M01');
+                  setMainSection('CALCULATOR_LABS');
+                  setBurgerOpen(false);
                 }}
-                className={`py-1.5 px-2.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  burgerCategory === 'MODULES'
-                    ? 'bg-[#0E4D34] text-white'
-                    : `${ui.wellBg} ${ui.muted} border ${ui.border}`
-                }`}
+                className={`w-full px-3.5 py-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer text-left transition`}
               >
-                10 Modules (228)
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-[#14382A] text-[#52D19C] border border-[#0E4D34] flex items-center justify-center shrink-0">
+                    <Calculator className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold">Calculators & Simulators</div>
+                    <div className={`text-[10px] font-mono ${ui.muted}`}>10 Interactive Financial & Law Labs</div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
-              <button
-                onClick={() => {
-                  setBurgerCategory('BOOKS');
-                  setBurgerExpandedId(COMPLETE_19_LIBRARY_BOOKS_VAULT[0].bookId);
-                }}
-                className={`py-1.5 px-2.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  burgerCategory === 'BOOKS'
-                    ? 'bg-[#0E4D34] text-white'
-                    : `${ui.wellBg} ${ui.muted} border ${ui.border}`
-                }`}
-              >
-                19 Standalone Books
-              </button>
-            </div>
-
-            <div className={`flex-1 overflow-y-auto p-2.5 pb-16 space-y-1.5 ${ui.canvasBg}`}>
-              {burgerCategory === 'MODULES'
-                ? visibleModules.map((mod) => {
-                    const isOpen = burgerExpandedId === mod.moduleId;
-                    const modProg = getModuleProgressPercent(mod.moduleId);
-                    return (
-                      <div
-                        key={mod.moduleId}
-                        className={`rounded-xl ${ui.cardBg} border ${ui.border} overflow-hidden`}
-                      >
-                        <button
-                          onClick={() =>
-                            setBurgerExpandedId(isOpen ? '' : mod.moduleId)
-                          }
-                          className={`w-full p-3 text-left flex items-center justify-between gap-2 hover:${ui.wellBg} cursor-pointer`}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className={`flex items-center justify-between text-[10px] font-mono font-bold ${ui.accentBrassText}`}>
-                              <span>
-                                MODULE {mod.moduleNumber} • {mod.code}
-                              </span>
-                              <span className={ui.accentEmeraldText}>
-                                {modProg.done}/{modProg.total} ({modProg.pct}%)
-                              </span>
-                            </div>
-                            <div
-                              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                              className="text-xs font-bold truncate mt-0.5"
-                            >
-                              {mod.title}
-                            </div>
-                          </div>
-                          <ChevronDown
-                            className={`w-3.5 h-3.5 ${ui.muted} shrink-0 transition-transform ${
-                              isOpen ? 'rotate-180' : ''
-                            }`}
-                          />
-                        </button>
-
-                        {isOpen && (
-                          <div className={`p-2 pt-1 border-t ${ui.border} ${ui.wellBg} space-y-1`}>
-                            {mod.units.map((u) => {
-                              const isDone =
-                                progressMap[u.unitId] &&
-                                progressMap[u.unitId].checkpoint !== 'UNSTARTED';
-                              return (
-                                <button
-                                  key={u.unitId}
-                                  onClick={() => handleSelectUnit(mod.moduleId, u.unitId)}
-                                  className={`w-full text-left px-2.5 py-1.5 rounded-lg ${ui.cardBg} hover:bg-[#0E4D34] hover:text-white border ${ui.border} text-xs font-medium flex items-center justify-between gap-2 cursor-pointer group`}
-                                >
-                                  <span className="truncate">
-                                    <strong className={`font-mono ${ui.accentEmeraldText} group-hover:text-[#E5A93C] mr-1.5`}>
-                                      {u.unitNumber}
-                                    </strong>
-                                    {u.title}
-                                  </span>
-                                  {isDone ? (
-                                    <CheckCircle2 className={`w-3 h-3 ${ui.accentEmeraldText} group-hover:text-white shrink-0`} />
-                                  ) : (
-                                    <ChevronRight className="w-3 h-3 shrink-0 opacity-60" />
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                : COMPLETE_19_LIBRARY_BOOKS_VAULT.map((book, bIdx) => {
-                    const isOpen = burgerExpandedId === book.bookId;
-                    const bookPct = getBookProgressPercent(book);
-                    return (
-                      <div
-                        key={book.bookId}
-                        className={`rounded-xl ${ui.cardBg} border ${ui.border} overflow-hidden`}
-                      >
-                        <button
-                          onClick={() =>
-                            setBurgerExpandedId(isOpen ? '' : book.bookId)
-                          }
-                          className={`w-full p-3 text-left flex items-center justify-between gap-2 hover:${ui.wellBg} cursor-pointer`}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className={`flex items-center justify-between text-[10px] font-mono font-bold ${ui.accentEmeraldText}`}>
-                              <span>
-                                VOL {bIdx + 1} • {book.chapters.length} CHAPTERS
-                              </span>
-                              <span>{bookPct}% Read</span>
-                            </div>
-                            <div
-                              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                              className="text-xs font-bold truncate mt-0.5"
-                            >
-                              {book.title}
-                            </div>
-                          </div>
-                          <ChevronDown
-                            className={`w-3.5 h-3.5 ${ui.muted} shrink-0 transition-transform ${
-                              isOpen ? 'rotate-180' : ''
-                            }`}
-                          />
-                        </button>
-
-                        {isOpen && (
-                          <div className={`p-2 pt-1 border-t ${ui.border} ${ui.wellBg} space-y-1`}>
-                            {book.chapters.map((ch, cIdx) => {
-                              const chPct =
-                                chapterReadProgressMap[`${book.bookId}_CH_${cIdx}`] || 0;
-                              return (
-                                <button
-                                  key={cIdx}
-                                  onClick={() =>
-                                    handleOpenStandaloneBookChapter(
-                                      book.bookId,
-                                      cIdx,
-                                      false
-                                    )
-                                  }
-                                  className={`w-full text-left px-2.5 py-1.5 rounded-lg ${ui.cardBg} hover:bg-[#0E4D34] hover:text-white border ${ui.border} text-xs font-medium flex items-center justify-between gap-2 cursor-pointer group`}
-                                >
-                                  <span className="truncate">
-                                    <strong className={`font-mono ${ui.accentBrassText} group-hover:text-[#E5A93C] mr-1.5`}>
-                                      Ch {ch.chapterNumber}:
-                                    </strong>
-                                    {ch.title}
-                                  </span>
-                                  <span className={`text-[10px] font-mono ${ui.accentEmeraldText} group-hover:text-white shrink-0`}>
-                                    {chPct}%
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
             </div>
           </div>
         </div>
       )}
 
       {/* =====================================================================
-          MAIN EDITORIAL BODY CONTAINER
+          MAIN EDITORIAL BODY CONTAINER (Same background color all the way top to bottom!)
          ===================================================================== */}
       <main
-        className={`max-w-5xl w-full mx-auto px-4 flex-1 ${
+        className={`max-w-5xl w-full mx-auto px-4 flex-1 safe-top-header ${
           isLockedScreen
-            ? 'flex flex-col justify-center overflow-hidden py-2'
-            : 'py-5 pb-20 overflow-x-hidden'
+            ? 'flex flex-col justify-center overflow-hidden pb-6'
+            : 'pt-4 pb-20 overflow-x-hidden'
         }`}
       >
         {/* =====================================================================
              VIEW 0: NEW MAIN SCREEN — CHOOSE YOUR COURSE ('COURSE_SELECTOR')
-             Fixed & unmovable! Appears right after the 3D book opening animation.
+             Fixed & unmovable! Zero ePub tags!
             ===================================================================== */}
         {mainSection === 'COURSE_SELECTOR' && (
           <div className="max-w-md w-full mx-auto space-y-3 select-none">
@@ -768,7 +691,6 @@ export default function App() {
               </h1>
             </div>
 
-            {/* Active Course Card: NQF Level 5 Higher Certificate in Business Management */}
             <button
               onClick={() => setMainSection('MAIN_MENU')}
               className={`w-full p-4 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer shadow-sm transition text-left`}
@@ -788,7 +710,7 @@ export default function App() {
                     Higher Certificate in Business Management
                   </div>
                   <div className={`text-[11px] font-mono ${ui.muted} truncate`}>
-                    10 Modules • 228 Lessons • 19 ePub Books ({Math.round((completedLessonsCount / Math.max(1, totalUnitsCount)) * 100)}%)
+                    10 Modules • 228 Lessons • 19 Books ({Math.round((completedLessonsCount / Math.max(1, totalUnitsCount)) * 100)}%)
                   </div>
                 </div>
               </div>
@@ -799,7 +721,7 @@ export default function App() {
 
         {/* =====================================================================
              VIEW 1: FIXED, UNMOVABLE COURSE MAIN MENU ('MAIN_MENU')
-             Minimalist buttons — clicking any item opens its own dedicated page!
+             Minimalist buttons — zero ePub tags!
             ===================================================================== */}
         {mainSection === 'MAIN_MENU' && (
           <div className="max-w-md w-full mx-auto space-y-2.5 select-none">
@@ -832,7 +754,7 @@ export default function App() {
                     Textbooks
                   </div>
                   <div className={`text-[11px] font-mono ${ui.muted} truncate`}>
-                    19 Standalone ePub Books • 569 Chapters
+                    19 Standalone Books • 569 Chapters
                   </div>
                 </div>
               </div>
@@ -863,7 +785,7 @@ export default function App() {
               <ChevronRight className={`w-4 h-4 ${ui.accentEmeraldText} shrink-0`} />
             </button>
 
-            {/* 3. FLASHCARDS -> Opens Dedicated Flashcards Page (Never persists on other pages!) */}
+            {/* 3. FLASHCARDS -> Opens Dedicated Flashcards Page */}
             <button
               onClick={() => {
                 setFlashcardAnswerRevealed(false);
@@ -920,7 +842,7 @@ export default function App() {
             VIEW 1B: DEDICATED FLASHCARDS PAGE ('FLASHCARDS_PAGE')
            ===================================================================== */}
         {mainSection === 'FLASHCARDS_PAGE' && (
-          <div className="max-w-2xl mx-auto space-y-3.5">
+          <div className="max-w-2xl mx-auto space-y-3.5 pt-2">
             <div
               className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm`}
             >
@@ -935,12 +857,6 @@ export default function App() {
                   Flashcards
                 </h1>
               </div>
-              <button
-                onClick={() => setMainSection('MAIN_MENU')}
-                className="px-3 py-1.5 rounded-lg bg-[#0E4D34] text-xs font-bold text-white cursor-pointer"
-              >
-                ← Menu
-              </button>
             </div>
 
             <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-3.5 shadow-sm`}>
@@ -965,7 +881,6 @@ export default function App() {
                 </select>
               </div>
 
-              {/* Click-to-Flip Flashcard */}
               <div
                 onClick={() => setFlashcardAnswerRevealed((prev) => !prev)}
                 className={`min-h-[230px] p-5 rounded-xl border transition cursor-pointer flex flex-col justify-between select-none shadow-sm ${
@@ -1051,7 +966,7 @@ export default function App() {
             VIEW 2: 10 COURSE MODULES DIRECTORY ('COURSE_MODULES')
            ===================================================================== */}
         {mainSection === 'COURSE_MODULES' && (
-          <div className="space-y-3">
+          <div className="space-y-3 pt-2">
             <div
               className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 flex items-center justify-between gap-3 shadow-sm`}
             >
@@ -1066,12 +981,6 @@ export default function App() {
                   Lessons & Linked Books
                 </h1>
               </div>
-              <button
-                onClick={() => setMainSection('MAIN_MENU')}
-                className="px-3 py-1.5 rounded-lg bg-[#0E4D34] text-xs font-bold text-white cursor-pointer"
-              >
-                ← Menu
-              </button>
             </div>
 
             <div className="space-y-2.5">
@@ -1145,7 +1054,7 @@ export default function App() {
 
                     {isExpanded && (
                       <div className={`p-3 pt-2 border-t ${ui.border} ${ui.wellBg} space-y-2.5`}>
-                        {/* Linked Standalone Books */}
+                        {/* Linked Standalone Books (Zero ePub tags!) */}
                         <div className={`p-3 rounded-lg ${ui.cardBg} border ${ui.border} space-y-1.5`}>
                           <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
                             LINKED BOOKS FOR MODULE {mod.moduleNumber}
@@ -1179,7 +1088,7 @@ export default function App() {
                                     </div>
                                   </div>
                                   <span className="px-2 py-0.5 rounded bg-[#0E4D34] text-white text-[10px] font-bold shrink-0">
-                                    ePub
+                                    Read
                                   </span>
                                 </button>
                               );
@@ -1229,65 +1138,43 @@ export default function App() {
 
         {/* =====================================================================
             VIEW 3: COURSE CLASSROOM ('CLASSROOM')
-            Minimalist Prev/Next buttons only (NO 'Module:...' pill!)
+            Screen-edge drag navigates forward/back between lessons (Zero Prev/Next buttons!)
            ===================================================================== */}
         {mainSection === 'CLASSROOM' && (
-          <div className="space-y-3.5">
+          <div className="space-y-3.5 pt-2">
             <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-3 shadow-sm`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
-                  <select
-                    value={activeModule.moduleId}
-                    onChange={(e) => {
-                      const nextMod = visibleModules.find((m) => m.moduleId === e.target.value);
-                      if (nextMod) handleSelectUnit(nextMod.moduleId, nextMod.units[0].unitId);
-                    }}
-                    aria-label="Select Module"
-                    className={`${ui.wellBg} border ${ui.border} rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[190px] truncate`}
-                  >
-                    {visibleModules.map((m) => {
-                      const mp = getModuleProgressPercent(m.moduleId);
-                      return (
-                        <option key={m.moduleId} value={m.moduleId}>
-                          M{m.moduleNumber} ({mp.pct}%): {m.title}
-                        </option>
-                      );
-                    })}
-                  </select>
-
-                  <select
-                    value={activeUnitSummary.unitId}
-                    onChange={(e) => handleSelectUnit(activeModule.moduleId, e.target.value)}
-                    aria-label="Select Lesson"
-                    className={`${ui.wellBg} border ${ui.border} rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[240px] truncate`}
-                  >
-                    {activeModule.units.map((u) => (
-                      <option key={u.unitId} value={u.unitId}>
-                        {u.unitNumber}: {u.title}
+              <div className="flex flex-wrap items-center gap-1.5 pr-10">
+                <select
+                  value={activeModule.moduleId}
+                  onChange={(e) => {
+                    const nextMod = visibleModules.find((m) => m.moduleId === e.target.value);
+                    if (nextMod) handleSelectUnit(nextMod.moduleId, nextMod.units[0].unitId);
+                  }}
+                  aria-label="Select Module"
+                  className={`${ui.wellBg} border ${ui.border} rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[190px] truncate`}
+                >
+                  {visibleModules.map((m) => {
+                    const mp = getModuleProgressPercent(m.moduleId);
+                    return (
+                      <option key={m.moduleId} value={m.moduleId}>
+                        M{m.moduleNumber} ({mp.pct}%): {m.title}
                       </option>
-                    ))}
-                  </select>
-                </div>
+                    );
+                  })}
+                </select>
 
-                {/* Minimalist Previous & Next Lesson Buttons ONLY (Removed 'Module:...' button!) */}
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => handleStepUnit('PREV')}
-                    className={`px-2.5 py-1 rounded-lg ${ui.wellBg} border ${ui.border} hover:border-[#0E4D34] text-[11px] font-semibold flex items-center gap-0.5 cursor-pointer`}
-                    title="Previous Lesson"
-                  >
-                    <ChevronLeft className="w-3 h-3" />
-                    <span>Prev</span>
-                  </button>
-                  <button
-                    onClick={() => handleStepUnit('NEXT')}
-                    className="px-2.5 py-1 rounded-lg bg-[#0E4D34] hover:bg-[#146C48] text-[11px] font-semibold text-white flex items-center gap-0.5 cursor-pointer"
-                    title="Next Lesson"
-                  >
-                    <span>Next</span>
-                    <ChevronRight className="w-3 h-3" />
-                  </button>
-                </div>
+                <select
+                  value={activeUnitSummary.unitId}
+                  onChange={(e) => handleSelectUnit(activeModule.moduleId, e.target.value)}
+                  aria-label="Select Lesson"
+                  className={`${ui.wellBg} border ${ui.border} rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[240px] truncate`}
+                >
+                  {activeModule.units.map((u) => (
+                    <option key={u.unitId} value={u.unitId}>
+                      {u.unitNumber}: {u.title}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <h1
@@ -1317,13 +1204,13 @@ export default function App() {
 
             {activeClassTab === 'TAB_1_THE_CLASS' && (
               <div className="space-y-3.5">
-                {/* COMPACT CROSS-BOOK CHAPTER SWITCHER CARD */}
+                {/* COMPACT COMPANION BOOK CHAPTER CARD (Zero Prev/Next buttons, zero ePub tags!) */}
                 {currentApplicableBookChapter && (
                   <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-2.5 shadow-sm`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
-                          BOOK {safeApplicableIdx + 1} OF {applicableBookChapters.length} FOR {activeModule.code}
+                          COMPANION BOOK ({safeApplicableIdx + 1} OF {applicableBookChapters.length} FOR {activeModule.code})
                         </div>
                         <h2
                           style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
@@ -1335,48 +1222,20 @@ export default function App() {
                         </h2>
                       </div>
 
-                      {/* Minimalist Prev / Next / Open Book Buttons */}
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          onClick={() =>
-                            handleStepApplicableBookChapter(
-                              (safeApplicableIdx - 1 + applicableBookChapters.length) %
-                                applicableBookChapters.length
-                            )
-                          }
-                          className={`px-2 py-1 rounded-lg ${ui.wellBg} border ${ui.border} text-[11px] font-semibold flex items-center gap-0.5 cursor-pointer`}
-                        >
-                          <ChevronLeft className="w-3 h-3" />
-                          <span>Prev</span>
-                        </button>
-
-                        <button
-                          onClick={() =>
-                            handleStepApplicableBookChapter(
-                              (safeApplicableIdx + 1) % applicableBookChapters.length
-                            )
-                          }
-                          className={`px-2 py-1 rounded-lg ${ui.wellBg} border ${ui.border} text-[11px] font-semibold flex items-center gap-0.5 cursor-pointer`}
-                        >
-                          <span>Next</span>
-                          <ChevronRight className="w-3 h-3" />
-                        </button>
-
-                        <button
-                          onClick={() =>
-                            handleOpenStandaloneBookChapter(
-                              currentApplicableBookChapter.book.bookId,
-                              currentApplicableBookChapter.chapterIdx,
-                              true,
-                              safeApplicableIdx
-                            )
-                          }
-                          className="px-2.5 py-1 rounded-lg bg-[#0E4D34] hover:bg-[#146C48] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                        >
-                          <BookOpen className="w-3 h-3" />
-                          <span>Read Ch</span>
-                        </button>
-                      </div>
+                      <button
+                        onClick={() =>
+                          handleOpenStandaloneBookChapter(
+                            currentApplicableBookChapter.book.bookId,
+                            currentApplicableBookChapter.chapterIdx,
+                            true,
+                            safeApplicableIdx
+                          )
+                        }
+                        className="px-3 py-1.5 rounded-lg bg-[#0E4D34] hover:bg-[#146C48] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>Read Chapter</span>
+                      </button>
                     </div>
 
                     {/* Progress Bars for Current Applicable Chapter & Book */}
@@ -1534,38 +1393,40 @@ export default function App() {
         )}
 
         {/* =====================================================================
-            VIEW 4: STANDALONE EPUB BOOKS ('STANDALONE_BOOKS')
+            VIEW 4: STANDALONE BOOKS ('STANDALONE_BOOKS')
            ===================================================================== */}
         {mainSection === 'STANDALONE_BOOKS' && (
-          <EpubTextbookReader
-            initialModuleId={selectedModuleId}
-            initialBookId={selectedEpubBookId}
-            initialChapterIdx={selectedEpubChapIdx}
-            startInShelf={startEpubInShelf}
-            isDarkMode={isCarbon}
-            returnLessonTitle={
-              cameFromCourseLesson
-                ? `Lesson ${fullUnit.unitNumber}: ${fullUnit.title}`
-                : undefined
-            }
-            applicableChapters={applicableBookChapters}
-            activeApplicableIdx={safeApplicableIdx}
-            onStepApplicableChapter={handleStepApplicableBookChapter}
-            chapterReadProgressMap={chapterReadProgressMap}
-            onUpdateChapterReadProgress={handleUpdateChapterReadProgress}
-            onReturnToCourseLesson={() => setMainSection('CLASSROOM')}
-            onExitReaderToMainMenu={() => setMainSection('MAIN_MENU')}
-            onOpenLessonInClassroom={(moduleId, unitId) => handleSelectUnit(moduleId, unitId)}
-          />
+          <div className="pt-2">
+            <EpubTextbookReader
+              initialModuleId={selectedModuleId}
+              initialBookId={selectedEpubBookId}
+              initialChapterIdx={selectedEpubChapIdx}
+              startInShelf={startEpubInShelf}
+              isDarkMode={isCarbon}
+              returnLessonTitle={
+                cameFromCourseLesson
+                  ? `Lesson ${fullUnit.unitNumber}: ${fullUnit.title}`
+                  : undefined
+              }
+              applicableChapters={applicableBookChapters}
+              activeApplicableIdx={safeApplicableIdx}
+              onStepApplicableChapter={handleStepApplicableBookChapter}
+              chapterReadProgressMap={chapterReadProgressMap}
+              onUpdateChapterReadProgress={handleUpdateChapterReadProgress}
+              onReturnToCourseLesson={() => setMainSection('CLASSROOM')}
+              onExitReaderToMainMenu={() => setMainSection('MAIN_MENU')}
+              onOpenLessonInClassroom={(moduleId, unitId) => handleSelectUnit(moduleId, unitId)}
+            />
+          </div>
         )}
 
         {/* =====================================================================
             VIEW 5: STANDALONE CALCULATORS & LAW SIMULATORS ('CALCULATOR_LABS')
            ===================================================================== */}
         {mainSection === 'CALCULATOR_LABS' && (
-          <div className="space-y-3.5">
+          <div className="space-y-3.5 pt-2">
             <div
-              className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm`}
+              className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 pr-14 shadow-sm`}
             >
               <div>
                 <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>

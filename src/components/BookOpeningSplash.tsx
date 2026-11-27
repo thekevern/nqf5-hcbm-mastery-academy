@@ -135,7 +135,7 @@ export const BookOpeningSplash: React.FC<BookOpeningSplashProps> = ({ onComplete
           </div>
 
           <div className="text-[8px] font-mono text-center text-[#5C574E] border-t border-[#D5C9B1] pt-1">
-            10 MODULES • 228 LESSONS • 19 EPUB VOLUMES
+            10 MODULES • 228 LESSONS • 19 VOLUMES
           </div>
         </div>
 

@@ -1,28 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  ChevronLeft,
-  ChevronRight,
   List,
   Volume2,
   Square,
   ExternalLink,
   PlayCircle,
   BookOpen,
-  ArrowLeft,
   CheckCircle2,
   Search,
   BookMarked,
-  Highlighter,
   StickyNote,
   Sun,
   Sliders,
-  Columns,
   AlignJustify,
   AlignLeft,
   Play,
   Pause,
   Download,
   Trash2,
+  Copy,
   X,
 } from 'lucide-react';
 import {
@@ -33,7 +29,6 @@ import {
 
 type ReaderTheme = 'SEPIA' | 'DAYLIGHT' | 'SAGE_GREEN' | 'NIGHT' | 'AMOLED';
 type ReaderFontFamily = 'SERIF_GEORGIA' | 'BOOK_PALATINO' | 'SANS_INTER' | 'MONO_JETBRAINS';
-type ReaderFlowMode = 'PAGINATED_1PAGE' | 'PAGINATED_2PAGE_SPREAD' | 'CONTINUOUS_VERTICAL';
 type HighlightColor = 'YELLOW' | 'EMERALD' | 'BRASS' | 'ROSE';
 
 export interface ApplicableBookChapterOption {
@@ -61,7 +56,7 @@ interface EPubHighlightAnnotation {
   chapterIdx: number;
   chapterNumber: string;
   nodeIndex: number;
-  snippet: string;
+  selectedText: string;
   color: HighlightColor;
   note: string;
   createdAt: string;
@@ -73,13 +68,50 @@ interface EPubBookmarkItem {
   chapterIdx: number;
   chapterNumber: string;
   chapterTitle: string;
-  pageIdx: number;
+  scrollPercent: number;
   createdAt: string;
 }
 
-const STORAGE_KEY_MOON_HIGHLIGHTS = 'locus_editorial_epub_highlights_v9';
-const STORAGE_KEY_MOON_BOOKMARKS = 'locus_editorial_epub_bookmarks_v9';
-const STORAGE_KEY_MOON_PREFS = 'locus_editorial_epub_prefs_v9';
+const STORAGE_KEY_MOON_HIGHLIGHTS = 'locus_editorial_epub_highlights_v16';
+const STORAGE_KEY_MOON_BOOKMARKS = 'locus_editorial_epub_bookmarks_v16';
+const STORAGE_KEY_MOON_PREFS = 'locus_editorial_epub_prefs_v16';
+
+/**
+ * Ranks installed browser/OS SpeechSynthesis voices and selects the most natural,
+ * realistic Neural / Online / Enhanced voice available.
+ */
+function getRankedNaturalVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
+  if (!voices || voices.length === 0) return [];
+  const enVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
+  const pool = enVoices.length > 0 ? enVoices : voices;
+
+  return [...pool].sort((a, b) => {
+    const scoreOf = (v: SpeechSynthesisVoice) => {
+      const n = v.name.toLowerCase();
+      let s = 0;
+      if (n.includes('natural')) s += 120;
+      if (n.includes('online')) s += 95;
+      if (n.includes('neural')) s += 95;
+      if (n.includes('enhanced') || n.includes('premium')) s += 85;
+      if (n.includes('siri')) s += 75;
+      if (
+        n.includes('sonia') ||
+        n.includes('ryan') ||
+        n.includes('aria') ||
+        n.includes('jenny') ||
+        n.includes('guy') ||
+        n.includes('libby') ||
+        n.includes('samantha') ||
+        n.includes('daniel')
+      ) {
+        s += 50;
+      }
+      if (n.includes('google')) s += 40;
+      return s;
+    };
+    return scoreOf(b) - scoreOf(a);
+  });
+}
 
 function buildInlineChapterFlow(
   chapter: ExtractedBookChapter,
@@ -191,14 +223,8 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   initialChapterIdx,
   startInShelf = false,
   isDarkMode = false,
-  returnLessonTitle,
-  applicableChapters = [],
-  activeApplicableIdx = 0,
-  onStepApplicableChapter,
   chapterReadProgressMap = {},
   onUpdateChapterReadProgress,
-  onReturnToCourseLesson,
-  onExitReaderToMainMenu,
 }) => {
   const [mode, setMode] = useState<'SHELF' | 'BOOK'>(() =>
     startInShelf && !initialBookId ? 'SHELF' : 'BOOK'
@@ -217,7 +243,8 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     return 1;
   });
 
-  const [currentPageIdx, setCurrentPageIdx] = useState<number>(0);
+  // Smooth Vertical Scroll Percentage (0..100%)
+  const [scrollPercent, setScrollPercent] = useState<number>(0);
 
   // Full Apple Books / Moon+ Reader Pro Preferences (Syncs with Dark Mode if toggled)
   const [theme, setTheme] = useState<ReaderTheme>(() => (isDarkMode ? 'NIGHT' : 'SEPIA'));
@@ -225,6 +252,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   useEffect(() => {
     setTheme(isDarkMode ? 'NIGHT' : 'SEPIA');
   }, [isDarkMode]);
+
   const [fontFamily, setFontFamily] = useState<ReaderFontFamily>('SERIF_GEORGIA');
   const [fontSize, setFontSize] = useState<number>(19);
   const [lineHeight, setLineHeight] = useState<number>(1.75);
@@ -233,9 +261,8 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   const [textAlignJustify, setTextAlignJustify] = useState<boolean>(true);
   const [brightnessPercent, setBrightnessPercent] = useState<number>(100);
   const [warmthPercent, setWarmthPercent] = useState<number>(0);
-  const [flowMode, setFlowMode] = useState<ReaderFlowMode>('PAGINATED_1PAGE');
 
-  // Active Panels inside the Fullscreen ePub App
+  // Active Panels inside the Fullscreen Book Reader
   const [chromeVisible, setChromeVisible] = useState<boolean>(true);
   const [leftDrawerTab, setLeftDrawerTab] = useState<
     'CLOSED' | 'CHAPTERS' | 'BOOKMARKS' | 'HIGHLIGHTS' | 'FIGURES'
@@ -247,24 +274,39 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   // Search state
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // TTS & Moon+ Auto-Scroll Teleprompter state
+  // Realistic Neural TTS & Live Running Word Highlight State
   const [isReadingAloud, setIsReadingAloud] = useState<boolean>(false);
   const [ttsSpeed, setTtsSpeed] = useState<number>(1.05);
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>('');
   const [activeSpokenNodeIdx, setActiveSpokenNodeIdx] = useState<number | null>(null);
+  const [activeSpokenWordIdx, setActiveSpokenWordIdx] = useState<number>(-1);
+
+  // Critical ref to guarantee `Stop Voice` immediately stops speech without `onend` restarting it!
+  const ttsActiveRef = useRef<boolean>(false);
+  const wordHighlightTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Moon+ Auto-Scroll Teleprompter state
   const [autoScrollActive, setAutoScrollActive] = useState<boolean>(false);
   const [autoScrollSpeed, setAutoScrollSpeed] = useState<number>(2);
 
-  // Highlighting & Margin Notes state
-  const [activeMarkerColor, setActiveMarkerColor] = useState<HighlightColor>('YELLOW');
-  const [editingNoteNodeIdx, setEditingNoteNodeIdx] = useState<number | null>(null);
-  const [noteDraft, setNoteDraft] = useState<string>('');
+  // Floating Text-Selection Context Menu State (Appears when user highlights text!)
+  const [selectionMenu, setSelectionMenu] = useState<{
+    text: string;
+    nodeIndex: number;
+    x: number;
+    y: number;
+    showNoteInput: boolean;
+    noteDraft: string;
+    selectedColor: HighlightColor;
+  } | null>(null);
 
   // Media Lightbox & Video state
   const [activeVideoEmbed, setActiveVideoEmbed] = useState<string | null>(null);
   const [zoomedImage, setZoomedImage] = useState<{ url: string; caption: string } | null>(null);
 
   const pageBodyRef = useRef<HTMLDivElement | null>(null);
-  const lastWheelFlipMs = useRef<number>(0);
+  const edgeSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const [highlights, setHighlights] = useState<EPubHighlightAnnotation[]>(() => {
     try {
@@ -284,16 +326,50 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     }
   });
 
+  const clearWordHighlightTimer = () => {
+    if (wordHighlightTimerRef.current) {
+      clearInterval(wordHighlightTimerRef.current);
+      wordHighlightTimerRef.current = null;
+    }
+  };
+
+  const stopReadingAloudImmediate = () => {
+    ttsActiveRef.current = false;
+    clearWordHighlightTimer();
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsReadingAloud(false);
+    setActiveSpokenNodeIdx(null);
+    setActiveSpokenWordIdx(-1);
+  };
+
+  // Load and rank Realistic Natural/Neural Voices
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const updateVoices = () => {
+      const raw = window.speechSynthesis.getVoices();
+      const ranked = getRankedNaturalVoices(raw);
+      if (ranked.length > 0) {
+        setAvailableVoices(ranked);
+        setSelectedVoiceURI((prev) => prev || ranked[0].voiceURI);
+      }
+    };
+    updateVoices();
+    window.speechSynthesis.onvoiceschanged = updateVoices;
+    return () => {
+      stopReadingAloudImmediate();
+    };
+  }, []);
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_MOON_PREFS);
       if (saved) {
         const p = JSON.parse(saved);
-        if (p.theme) setTheme(p.theme);
         if (p.fontFamily) setFontFamily(p.fontFamily);
         if (p.fontSize) setFontSize(p.fontSize);
         if (p.lineHeight) setLineHeight(p.lineHeight);
-        if (p.flowMode) setFlowMode(p.flowMode);
       }
     } catch {
       // ignore
@@ -303,9 +379,9 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   useEffect(() => {
     localStorage.setItem(
       STORAGE_KEY_MOON_PREFS,
-      JSON.stringify({ theme, fontFamily, fontSize, lineHeight, flowMode })
+      JSON.stringify({ theme, fontFamily, fontSize, lineHeight })
     );
-  }, [theme, fontFamily, fontSize, lineHeight, flowMode]);
+  }, [theme, fontFamily, fontSize, lineHeight]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_MOON_HIGHLIGHTS, JSON.stringify(highlights));
@@ -319,35 +395,15 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     if (initialBookId) {
       setSelectedBookId(initialBookId);
       setSelectedChapIdx(initialChapterIdx !== undefined ? initialChapterIdx : 1);
-      setCurrentPageIdx(0);
+      setScrollPercent(0);
       setMode('BOOK');
+      if (pageBodyRef.current) pageBodyRef.current.scrollTop = 0;
       return;
     }
     if (startInShelf) {
       setMode('SHELF');
     }
   }, [initialBookId, initialChapterIdx, startInShelf]);
-
-  useEffect(() => {
-    return () => {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    };
-  }, []);
-
-  // Moon+ Reader Pro Auto-Scroll Timer
-  useEffect(() => {
-    if (!autoScrollActive || mode !== 'BOOK') return;
-    const interval = setInterval(() => {
-      const el = pageBodyRef.current;
-      if (!el) return;
-      if (el.scrollTop + el.clientHeight < el.scrollHeight - 4) {
-        el.scrollTop += autoScrollSpeed;
-      } else {
-        handleNextPage();
-      }
-    }, 45);
-    return () => clearInterval(interval);
-  }, [autoScrollActive, autoScrollSpeed, mode, currentPageIdx, selectedChapIdx]);
 
   const currentBook: ExtractedLibraryBook =
     COMPLETE_19_LIBRARY_BOOKS_VAULT.find((b) => b.bookId === selectedBookId) ||
@@ -362,35 +418,21 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
   const inlineFlow = buildInlineChapterFlow(activeChapter, currentBook);
 
-  const nodesPerPage =
-    flowMode === 'CONTINUOUS_VERTICAL'
-      ? inlineFlow.length
-      : flowMode === 'PAGINATED_2PAGE_SPREAD'
-      ? 6
-      : 4;
-  const totalPages = Math.max(1, Math.ceil(inlineFlow.length / Math.max(1, nodesPerPage)));
-  const safePageIdx = Math.min(currentPageIdx, totalPages - 1);
-  const pageNodes =
-    flowMode === 'CONTINUOUS_VERTICAL'
-      ? inlineFlow
-      : inlineFlow.slice(safePageIdx * nodesPerPage, (safePageIdx + 1) * nodesPerPage);
-
-  // Per-Chapter & Per-Book Progress
-  const liveChapterPercent = Math.min(
-    100,
-    Math.round(((safePageIdx + 1) / Math.max(1, totalPages)) * 100)
-  );
   const chapKey = `${currentBook.bookId}_CH_${safeChapIdx}`;
   const storedChapterPercent = Math.max(
-    liveChapterPercent,
-    chapterReadProgressMap[chapKey] || 0
+    scrollPercent,
+    chapterReadProgressMap[chapKey] || 10
   );
 
   useEffect(() => {
     if (mode === 'BOOK' && onUpdateChapterReadProgress) {
-      onUpdateChapterReadProgress(currentBook.bookId, safeChapIdx, liveChapterPercent);
+      onUpdateChapterReadProgress(
+        currentBook.bookId,
+        safeChapIdx,
+        Math.max(10, scrollPercent)
+      );
     }
-  }, [mode, currentBook.bookId, safeChapIdx, liveChapterPercent]);
+  }, [mode, currentBook.bookId, safeChapIdx, scrollPercent]);
 
   const getBookOverallProgress = (book: ExtractedLibraryBook): number => {
     if (book.chapters.length === 0) return 0;
@@ -403,147 +445,238 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
   const currentBookOverallPercent = getBookOverallProgress(currentBook);
 
-  // Word count & estimated reading time remaining in chapter
   const chapterWordCount = activeChapter.contentParagraphs
     .join(' ')
     .split(/\s+/)
     .filter(Boolean).length;
   const estMinutesRemaining = Math.max(
     1,
-    Math.ceil(((chapterWordCount * (100 - liveChapterPercent)) / 100) / 210)
+    Math.ceil(((chapterWordCount * (100 - scrollPercent)) / 100) / 210)
   );
 
   const handleOpenStandaloneBook = (bookId: string, chapIdx?: number) => {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    setIsReadingAloud(false);
+    stopReadingAloudImmediate();
     setSelectedBookId(bookId);
     const b =
       COMPLETE_19_LIBRARY_BOOKS_VAULT.find((item) => item.bookId === bookId) ||
       COMPLETE_19_LIBRARY_BOOKS_VAULT[0];
     setSelectedChapIdx(chapIdx !== undefined ? chapIdx : b.chapters.length > 1 ? 1 : 0);
-    setCurrentPageIdx(0);
+    setScrollPercent(0);
     setLeftDrawerTab('CLOSED');
     setActiveTopPanel('NONE');
+    setSelectionMenu(null);
     setMode('BOOK');
-    if (pageBodyRef.current) pageBodyRef.current.scrollTop = 0;
+    setTimeout(() => {
+      if (pageBodyRef.current) pageBodyRef.current.scrollTop = 0;
+    }, 20);
   };
 
   const handleSelectChapter = (cIdx: number) => {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    setIsReadingAloud(false);
+    stopReadingAloudImmediate();
     setSelectedChapIdx(cIdx);
-    setCurrentPageIdx(0);
+    setScrollPercent(0);
     setLeftDrawerTab('CLOSED');
-    if (pageBodyRef.current) pageBodyRef.current.scrollTop = 0;
+    setSelectionMenu(null);
+    setTimeout(() => {
+      if (pageBodyRef.current) pageBodyRef.current.scrollTop = 0;
+    }, 20);
   };
 
-  const handleNextPage = () => {
-    if (flowMode !== 'CONTINUOUS_VERTICAL' && safePageIdx < totalPages - 1) {
-      setCurrentPageIdx(safePageIdx + 1);
-      if (pageBodyRef.current) pageBodyRef.current.scrollTop = 0;
-    } else if (safeChapIdx < currentBook.chapters.length - 1) {
+  const handleNextChapter = () => {
+    if (safeChapIdx < currentBook.chapters.length - 1) {
       handleSelectChapter(safeChapIdx + 1);
     }
   };
 
-  const handlePrevPage = () => {
-    if (flowMode !== 'CONTINUOUS_VERTICAL' && safePageIdx > 0) {
-      setCurrentPageIdx(safePageIdx - 1);
-      if (pageBodyRef.current) pageBodyRef.current.scrollTop = 0;
-    } else if (safeChapIdx > 0) {
-      const prevIdx = safeChapIdx - 1;
-      const prevFlow = buildInlineChapterFlow(currentBook.chapters[prevIdx], currentBook);
-      const prevTotal =
-        flowMode === 'CONTINUOUS_VERTICAL'
-          ? 1
-          : Math.max(1, Math.ceil(prevFlow.length / Math.max(1, nodesPerPage)));
-      setSelectedChapIdx(prevIdx);
-      setCurrentPageIdx(prevTotal - 1);
-      if (pageBodyRef.current) pageBodyRef.current.scrollTop = 0;
+  const handlePrevChapter = () => {
+    if (safeChapIdx > 0) {
+      handleSelectChapter(safeChapIdx - 1);
     }
   };
 
-  const handleWheelScrollOnPage = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (flowMode === 'CONTINUOUS_VERTICAL') return;
+  // Track Smooth Vertical Scroll Position (100% Native Up & Down Scrolling!)
+  const handleBodyScroll = () => {
     const el = pageBodyRef.current;
     if (!el) return;
-    const now = Date.now();
-    if (now - lastWheelFlipMs.current < 420) return;
-
-    const atTop = el.scrollTop <= 2;
-    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
-
-    if (e.deltaY < -35 && atTop) {
-      lastWheelFlipMs.current = now;
-      handlePrevPage();
-    } else if (e.deltaY > 35 && atBottom) {
-      lastWheelFlipMs.current = now;
-      handleNextPage();
-    }
+    const maxScroll = Math.max(1, el.scrollHeight - el.clientHeight);
+    const pct = Math.min(100, Math.max(0, Math.round((el.scrollTop / maxScroll) * 100)));
+    setScrollPercent(pct);
   };
 
+  // Moon+ Reader Pro Auto-Scroll Timer
   useEffect(() => {
-    if (mode !== 'BOOK') return;
-    const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
-        e.preventDefault();
-        handleNextPage();
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-        e.preventDefault();
-        handlePrevPage();
-      } else if (e.key === 'Escape') {
-        setLeftDrawerTab('CLOSED');
-        setActiveTopPanel('NONE');
+    if (!autoScrollActive || mode !== 'BOOK') return;
+    const interval = setInterval(() => {
+      const el = pageBodyRef.current;
+      if (!el) return;
+      if (el.scrollTop + el.clientHeight < el.scrollHeight - 4) {
+        el.scrollTop += autoScrollSpeed;
+      } else {
+        setAutoScrollActive(false);
       }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+    }, 45);
+    return () => clearInterval(interval);
+  }, [autoScrollActive, autoScrollSpeed, mode]);
 
-  // Sentence/Paragraph Synchronized Read-Aloud Engine
-  const speakNodeFrom = (flowIdx: number) => {
-    if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const textNodes = inlineFlow.filter((n) => n.text && n.text.length > 10);
-    if (flowIdx >= textNodes.length) {
-      setIsReadingAloud(false);
-      setActiveSpokenNodeIdx(null);
+  // Detect Native Text Highlighting / Selection by Finger or Mouse
+  const handleCheckTextSelection = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) {
       return;
     }
-    const targetNode = textNodes[flowIdx];
-    setActiveSpokenNodeIdx(targetNode.nodeIndex);
+    const rawText = sel.toString().trim();
+    if (rawText.length < 2) return;
 
-    if (flowMode !== 'CONTINUOUS_VERTICAL') {
-      const targetPage = Math.floor(targetNode.nodeIndex / Math.max(1, nodesPerPage));
-      if (targetPage !== safePageIdx) setCurrentPageIdx(targetPage);
+    const anchorEl =
+      sel.anchorNode instanceof HTMLElement
+        ? sel.anchorNode
+        : sel.anchorNode?.parentElement;
+    const paraContainer = anchorEl?.closest('[data-node-index]') as HTMLElement | null;
+    const nodeIndex = paraContainer ? Number(paraContainer.dataset.nodeIndex || 0) : 0;
+
+    const range = sel.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    const clampedX = Math.min(
+      Math.max(150, rect.left + rect.width / 2),
+      (window.innerWidth || 390) - 150
+    );
+    const clampedY = Math.max(85, rect.top - 12);
+
+    setSelectionMenu({
+      text: rawText,
+      nodeIndex,
+      x: clampedX,
+      y: clampedY,
+      showNoteInput: false,
+      noteDraft: '',
+      selectedColor: 'YELLOW',
+    });
+  };
+
+  // Save Highlight or Margin Note from the Text-Selection Context Menu
+  const handleSaveSelectionAnnotation = (
+    color: HighlightColor,
+    withNote?: string
+  ) => {
+    if (!selectionMenu) return;
+    setHighlights((prev) => [
+      {
+        id: `HL_${currentBook.bookId}_${safeChapIdx}_${selectionMenu.nodeIndex}_${Date.now()}`,
+        bookId: currentBook.bookId,
+        chapterIdx: safeChapIdx,
+        chapterNumber: activeChapter.chapterNumber,
+        nodeIndex: selectionMenu.nodeIndex,
+        selectedText: selectionMenu.text.slice(0, 320),
+        color,
+        note: withNote ? withNote.trim() : '',
+        createdAt: new Date().toLocaleDateString(),
+      },
+      ...prev,
+    ]);
+    window.getSelection()?.removeAllRanges();
+    setSelectionMenu(null);
+  };
+
+  // Realistic Neural Voice Read-Aloud Engine with Word-by-Word Running Highlight
+  const speakNodeFrom = (flowIdx: number) => {
+    if (!('speechSynthesis' in window)) return;
+    clearWordHighlightTimer();
+    window.speechSynthesis.cancel();
+
+    const textNodes = inlineFlow.filter((n) => n.text && n.text.length > 3);
+    if (!ttsActiveRef.current || flowIdx >= textNodes.length) {
+      stopReadingAloudImmediate();
+      return;
     }
 
-    const u = new SpeechSynthesisUtterance(targetNode.text || '');
+    const targetNode = textNodes[flowIdx];
+    const textContent = targetNode.text || '';
+    const words = textContent.trim().split(/\s+/);
+
+    setActiveSpokenNodeIdx(targetNode.nodeIndex);
+    setActiveSpokenWordIdx(0);
+
+    // Smoothly scroll the spoken paragraph into view
+    const domNode = pageBodyRef.current?.querySelector(
+      `[data-node-index="${targetNode.nodeIndex}"]`
+    ) as HTMLElement | null;
+    if (domNode) {
+      domNode.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    const u = new SpeechSynthesisUtterance(textContent);
+    const chosenVoice =
+      availableVoices.find((v) => v.voiceURI === selectedVoiceURI) || availableVoices[0];
+    if (chosenVoice) u.voice = chosenVoice;
     u.rate = ttsSpeed;
-    u.onend = () => speakNodeFrom(flowIdx + 1);
-    u.onerror = () => {
-      setIsReadingAloud(false);
-      setActiveSpokenNodeIdx(null);
+
+    let boundarySupported = false;
+    u.onboundary = (ev: SpeechSynthesisEvent) => {
+      if (!ttsActiveRef.current) return;
+      if (ev.name === 'word' || typeof ev.charIndex === 'number') {
+        boundarySupported = true;
+        const prefix = textContent.slice(0, ev.charIndex);
+        const wIdx = Math.max(0, prefix.trim() ? prefix.trim().split(/\s+/).length : 0);
+        setActiveSpokenWordIdx(Math.min(words.length - 1, wIdx));
+      }
     };
+
+    // Fallback word-cadence timer so the highlight runs smoothly even if a voice doesn't emit boundary events
+    const msPerWord = Math.max(145, Math.round(300 / ttsSpeed));
+    wordHighlightTimerRef.current = setInterval(() => {
+      if (!ttsActiveRef.current) {
+        clearWordHighlightTimer();
+        return;
+      }
+      if (!boundarySupported) {
+        setActiveSpokenWordIdx((prev) => (prev < words.length - 1 ? prev + 1 : prev));
+      }
+    }, msPerWord);
+
+    u.onend = () => {
+      clearWordHighlightTimer();
+      if (!ttsActiveRef.current) return;
+      speakNodeFrom(flowIdx + 1);
+    };
+
+    u.onerror = () => {
+      clearWordHighlightTimer();
+      if (!ttsActiveRef.current) return;
+      stopReadingAloudImmediate();
+    };
+
     window.speechSynthesis.speak(u);
   };
 
   const handleToggleAudio = () => {
     if (!('speechSynthesis' in window)) return;
-    if (isReadingAloud) {
-      window.speechSynthesis.cancel();
-      setIsReadingAloud(false);
-      setActiveSpokenNodeIdx(null);
+    if (isReadingAloud || ttsActiveRef.current) {
+      stopReadingAloudImmediate();
       return;
     }
+    ttsActiveRef.current = true;
     setIsReadingAloud(true);
     speakNodeFrom(0);
   };
 
-  // Bookmark Current Page
-  const currentPageBookmarkId = `BM_${currentBook.bookId}_CH_${safeChapIdx}_P_${safePageIdx}`;
+  const handleSpeakSelectedText = (textToSpeak: string, nodeIdx: number) => {
+    if (!('speechSynthesis' in window)) return;
+    stopReadingAloudImmediate();
+    window.getSelection()?.removeAllRanges();
+    setSelectionMenu(null);
+
+    const textNodes = inlineFlow.filter((n) => n.text && n.text.length > 3);
+    const startIdx = Math.max(
+      0,
+      textNodes.findIndex((n) => n.nodeIndex === nodeIdx)
+    );
+    ttsActiveRef.current = true;
+    setIsReadingAloud(true);
+    speakNodeFrom(startIdx);
+  };
+
+  // Bookmark Current Chapter Position
+  const currentPageBookmarkId = `BM_${currentBook.bookId}_CH_${safeChapIdx}`;
   const isCurrentPageBookmarked = bookmarks.some((b) => b.id === currentPageBookmarkId);
 
   const handleToggleBookmarkPage = () => {
@@ -557,7 +690,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           chapterIdx: safeChapIdx,
           chapterNumber: activeChapter.chapterNumber,
           chapterTitle: activeChapter.title,
-          pageIdx: safePageIdx,
+          scrollPercent,
           createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
         ...prev,
@@ -565,78 +698,15 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     }
   };
 
-  // Highlight & Margin Note on any Paragraph
-  const handleToggleHighlightNode = (nodeIndex: number, text: string) => {
-    const existing = highlights.find(
-      (h) =>
-        h.bookId === currentBook.bookId &&
-        h.chapterIdx === safeChapIdx &&
-        h.nodeIndex === nodeIndex
-    );
-    if (existing) {
-      setHighlights((prev) => prev.filter((h) => h.id !== existing.id));
-    } else {
-      setHighlights((prev) => [
-        {
-          id: `HL_${currentBook.bookId}_${safeChapIdx}_${nodeIndex}_${Date.now()}`,
-          bookId: currentBook.bookId,
-          chapterIdx: safeChapIdx,
-          chapterNumber: activeChapter.chapterNumber,
-          nodeIndex,
-          snippet: text.slice(0, 220),
-          color: activeMarkerColor,
-          note: '',
-          createdAt: new Date().toLocaleDateString(),
-        },
-        ...prev,
-      ]);
-    }
-  };
-
-  const handleSaveNodeNote = (nodeIndex: number, text: string) => {
-    if (!noteDraft.trim()) {
-      setEditingNoteNodeIdx(null);
-      return;
-    }
-    const existing = highlights.find(
-      (h) =>
-        h.bookId === currentBook.bookId &&
-        h.chapterIdx === safeChapIdx &&
-        h.nodeIndex === nodeIndex
-    );
-    if (existing) {
-      setHighlights((prev) =>
-        prev.map((h) => (h.id === existing.id ? { ...h, note: noteDraft.trim() } : h))
-      );
-    } else {
-      setHighlights((prev) => [
-        {
-          id: `HL_${currentBook.bookId}_${safeChapIdx}_${nodeIndex}_${Date.now()}`,
-          bookId: currentBook.bookId,
-          chapterIdx: safeChapIdx,
-          chapterNumber: activeChapter.chapterNumber,
-          nodeIndex,
-          snippet: text.slice(0, 220),
-          color: activeMarkerColor,
-          note: noteDraft.trim(),
-          createdAt: new Date().toLocaleDateString(),
-        },
-        ...prev,
-      ]);
-    }
-    setNoteDraft('');
-    setEditingNoteNodeIdx(null);
-  };
-
   const handleExportNotesMarkdown = () => {
     const bookHighlights = highlights.filter((h) => h.bookId === currentBook.bookId);
     const lines = [
-      `# ${currentBook.title} — Study Highlights & Margin Notes`,
+      `# ${currentBook.title} — Study Highlights & Notes`,
       ...bookHighlights.map(
         (h, i) =>
-          `## ${i + 1}. Chapter ${h.chapterNumber} (Block ${h.nodeIndex + 1}) [${h.color}]\n> "${
-            h.snippet
-          }..."\n${h.note ? `\n**Note:** ${h.note}\n` : ''}`
+          `## ${i + 1}. Chapter ${h.chapterNumber} [${h.color}]\n> "${
+            h.selectedText
+          }"\n${h.note ? `\n**Note:** ${h.note}\n` : ''}`
       ),
     ];
     const blob = new Blob([lines.join('\n\n')], { type: 'text/markdown;charset=utf-8' });
@@ -676,12 +746,12 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     }
   > = {
     SEPIA: {
-      bg: 'bg-[#F4EFE4]',
+      bg: 'bg-[#F5F0E6]',
       surface: 'bg-[#FFFDF8]',
       text: 'text-[#181614]',
       muted: 'text-[#635B4E]',
       border: 'border-[#D8CEB8]',
-      barBg: 'bg-[#EAE2D0]',
+      barBg: 'bg-[#F5F0E6]',
       accentText: 'text-[#0E4D34]',
       accentBg: 'bg-[#0E4D34]',
     },
@@ -691,7 +761,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       text: 'text-[#141816]',
       muted: 'text-[#5C5F5D]',
       border: 'border-[#DCDAD3]',
-      barBg: 'bg-[#EFECE4]',
+      barBg: 'bg-[#FAF9F6]',
       accentText: 'text-[#0E4D34]',
       accentBg: 'bg-[#0E4D34]',
     },
@@ -701,18 +771,18 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       text: 'text-[#122217]',
       muted: 'text-[#445E4C]',
       border: 'border-[#B9CEBE]',
-      barBg: 'bg-[#D3E2D6]',
+      barBg: 'bg-[#E2ECE4]',
       accentText: 'text-[#0E4D34]',
       accentBg: 'bg-[#0E4D34]',
     },
     NIGHT: {
-      bg: 'bg-[#111916]',
-      surface: 'bg-[#18231E]',
+      bg: 'bg-[#111715]',
+      surface: 'bg-[#18221E]',
       text: 'text-[#EDE8DC]',
       muted: 'text-[#9BA89F]',
-      border: 'border-[#283830]',
-      barBg: 'bg-[#0C1310]',
-      accentText: 'text-[#E0A84B]',
+      border: 'border-[#2B3B34]',
+      barBg: 'bg-[#111715]',
+      accentText: 'text-[#E5A93C]',
       accentBg: 'bg-[#0E4D34]',
     },
     AMOLED: {
@@ -721,8 +791,8 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       text: 'text-[#F2EFE9]',
       muted: 'text-[#8C948F]',
       border: 'border-[#222B26]',
-      barBg: 'bg-[#080B09]',
-      accentText: 'text-[#E0A84B]',
+      barBg: 'bg-[#000000]',
+      accentText: 'text-[#E5A93C]',
       accentBg: 'bg-[#0E4D34]',
     },
   };
@@ -734,23 +804,23 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     MONO_JETBRAINS: '"JetBrains Mono", Consolas, monospace',
   };
 
-  const highlightStyleMap: Record<HighlightColor, string> = {
-    YELLOW: 'bg-amber-400/25 border-l-4 border-amber-500 pl-3',
-    EMERALD: 'bg-emerald-500/20 border-l-4 border-emerald-600 pl-3',
-    BRASS: 'bg-[#B8731A]/20 border-l-4 border-[#B8731A] pl-3',
-    ROSE: 'bg-rose-500/20 border-l-4 border-rose-500 pl-3',
+  const highlightBadgeColorMap: Record<HighlightColor, string> = {
+    YELLOW: 'bg-[#FFD60A]/35 border-b-2 border-[#D48800]',
+    EMERALD: 'bg-[#10B981]/30 border-b-2 border-[#059669]',
+    BRASS: 'bg-[#E09F3E]/35 border-b-2 border-[#B8731A]',
+    ROSE: 'bg-[#F43F5E]/30 border-b-2 border-[#E11D48]',
   };
 
   const t = themeClasses[theme];
   const marginClass =
     marginWidth === 'NARROW'
-      ? 'px-4 sm:px-6 max-w-5xl'
+      ? 'px-6 sm:px-10 max-w-5xl'
       : marginWidth === 'WIDE'
       ? 'px-8 sm:px-20 max-w-2xl'
       : 'px-6 sm:px-12 max-w-3xl';
 
   // =========================================================================
-  // MODE 1: STANDALONE 19-BOOK EDITORIAL LIBRARY SHELF (Supports Full Dark Mode!)
+  // MODE 1: STANDALONE 19-BOOK LIBRARY SHELF
   // =========================================================================
   if (mode === 'SHELF') {
     const shelfCard = isDarkMode
@@ -774,15 +844,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               Textbooks
             </h1>
           </div>
-          {(onReturnToCourseLesson || onExitReaderToMainMenu) && (
-            <button
-              onClick={onReturnToCourseLesson || onExitReaderToMainMenu}
-              className="px-3 py-1.5 rounded-lg bg-[#0E4D34] hover:bg-[#146C48] text-xs font-bold text-[#FFFDF9] flex items-center gap-1 cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Course Menu</span>
-            </button>
-          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -847,7 +908,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                   </span>
                   <span className="px-2.5 py-1 rounded-lg bg-[#0E4D34] text-[#FFFDF9] text-[11px] font-bold flex items-center gap-1">
                     <BookOpen className="w-3 h-3" />
-                    <span>Open ePub</span>
+                    <span>Open Book</span>
                   </span>
                 </div>
               </div>
@@ -859,16 +920,82 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   }
 
   // =========================================================================
-  // MODE 2: 100% FULLSCREEN APPLE BOOKS / MOON+ READER PRO E-READER APP
-  // (`fixed inset-0 z-50` with Prominent Back Button & Complete E-Reader Controls!)
+  // Helper: Render paragraph text with either Live Running Word Highlight (when speaking)
+  // or user-created text-selection highlights
   // =========================================================================
-  const leftSpreadNodes =
-    flowMode === 'PAGINATED_2PAGE_SPREAD' ? pageNodes.slice(0, 3) : pageNodes;
-  const rightSpreadNodes =
-    flowMode === 'PAGINATED_2PAGE_SPREAD' ? pageNodes.slice(3, 6) : [];
+  const renderParagraphContent = (node: InlineBookFlowNode) => {
+    const text = node.text || '';
+    const isThisNodeSpeaking = isReadingAloud && activeSpokenNodeIdx === node.nodeIndex;
+
+    if (isThisNodeSpeaking) {
+      const words = text.trim().split(/\s+/);
+      return (
+        <>
+          {words.map((word, wIdx) => {
+            const isCurrentWord = wIdx === activeSpokenWordIdx;
+            const isPastWord = wIdx < activeSpokenWordIdx;
+            return (
+              <span
+                key={wIdx}
+                className={
+                  isCurrentWord
+                    ? 'bg-[#FFD60A] text-[#0A0E0C] font-extrabold px-1.5 py-0.5 rounded shadow-md ring-2 ring-[#0E4D34] underline decoration-2 inline-block transition-all'
+                    : isPastWord
+                    ? 'bg-[#FFD60A]/25 rounded px-0.5'
+                    : ''
+                }
+              >
+                {word}{' '}
+              </span>
+            );
+          })}
+        </>
+      );
+    }
+
+    // Apply any saved text-selection highlights inside this paragraph
+    const nodeHighlights = highlights.filter(
+      (h) =>
+        h.bookId === currentBook.bookId &&
+        h.chapterIdx === safeChapIdx &&
+        h.nodeIndex === node.nodeIndex &&
+        h.selectedText
+    );
+
+    if (nodeHighlights.length === 0) {
+      return text;
+    }
+
+    // Highlight the first matching selected snippet inside the paragraph
+    const primaryHl = nodeHighlights[0];
+    const idx = text.toLowerCase().indexOf(primaryHl.selectedText.toLowerCase());
+    if (idx === -1) {
+      return (
+        <span className={`${highlightBadgeColorMap[primaryHl.color]} px-1 rounded`}>
+          {text}
+        </span>
+      );
+    }
+
+    const before = text.slice(0, idx);
+    const match = text.slice(idx, idx + primaryHl.selectedText.length);
+    const after = text.slice(idx + primaryHl.selectedText.length);
+
+    return (
+      <>
+        {before}
+        <mark
+          className={`${highlightBadgeColorMap[primaryHl.color]} text-current px-1 rounded font-semibold`}
+        >
+          {match}
+        </mark>
+        {after}
+      </>
+    );
+  };
 
   const renderFlowNode = (node: InlineBookFlowNode, idx: number) => {
-    const hl = highlights.find(
+    const nodeHighlights = highlights.filter(
       (h) =>
         h.bookId === currentBook.bookId &&
         h.chapterIdx === safeChapIdx &&
@@ -880,10 +1007,11 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       return (
         <h2
           key={idx}
+          data-node-index={node.nodeIndex}
           style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
           className={`text-lg sm:text-xl font-bold pt-4 pb-1 border-b ${t.border} ${t.accentText}`}
         >
-          {node.text}
+          {renderParagraphContent(node)}
         </h2>
       );
     }
@@ -908,7 +1036,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           />
           {node.imageCaption && (
             <figcaption className={`px-4 py-2 text-xs ${t.muted} border-t ${t.border}`}>
-              {node.imageCaption} (Tap figure to inspect full-resolution plate)
+              {node.imageCaption} (Tap figure to zoom)
             </figcaption>
           )}
         </figure>
@@ -958,80 +1086,54 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       );
     }
 
+    // Pure Paragraph — ZERO `[Highlight]` or `[Margin Note]` buttons under it!
+    // User highlights text directly to open the floating Selection Options Popover!
     return (
       <div
         key={idx}
-        onClick={(e) => e.stopPropagation()}
+        data-node-index={node.nodeIndex}
         style={{ marginBottom: `${paraSpacing}px` }}
-        className={`group relative rounded-lg transition max-w-full overflow-hidden break-words ${
+        className={`relative rounded-xl transition max-w-full break-words ${
           isSpoken
-            ? 'ring-2 ring-[#0E4D34] bg-[#0E4D34]/10 p-3'
-            : hl
-            ? `${highlightStyleMap[hl.color]} py-1`
+            ? 'p-3.5 rounded-xl bg-[#FFD60A]/15 border-2 border-[#FFD60A] shadow-md'
             : ''
         }`}
       >
-        <p className={`${textAlignJustify ? 'text-justify' : 'text-left'} break-words overflow-wrap-anywhere`}>
-          {node.text}
+        <p
+          className={`${
+            textAlignJustify ? 'text-justify' : 'text-left'
+          } break-words overflow-wrap-anywhere select-text`}
+        >
+          {renderParagraphContent(node)}
         </p>
 
-        {/* Inline Highlight / Note action pills */}
-        <div className="mt-1.5 flex items-center gap-1.5 opacity-70 group-hover:opacity-100 font-sans text-[11px]">
-          <button
-            onClick={() => handleToggleHighlightNode(node.nodeIndex, node.text || '')}
-            className={`px-2 py-0.5 rounded border ${t.border} ${t.surface} flex items-center gap-1 cursor-pointer`}
-            title="Highlight Paragraph"
-          >
-            <Highlighter className="w-3 h-3 text-[#B8731A]" />
-            <span>{hl ? 'Highlighted ✓' : 'Highlight'}</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setEditingNoteNodeIdx(
-                editingNoteNodeIdx === node.nodeIndex ? null : node.nodeIndex
-              );
-              setNoteDraft(hl?.note || '');
-            }}
-            className={`px-2 py-0.5 rounded border ${t.border} ${t.surface} flex items-center gap-1 cursor-pointer`}
-            title="Add Margin Note"
-          >
-            <StickyNote className="w-3 h-3 text-[#0E4D34]" />
-            <span>{hl?.note ? 'Edit Note' : 'Margin Note'}</span>
-          </button>
-        </div>
-
-        {hl?.note && (
-          <div className="mt-2 p-2.5 rounded-lg bg-[#B8731A]/15 border border-[#B8731A]/40 text-xs font-sans">
-            <strong className="text-[#B8731A]">Margin Note:</strong> {hl.note}
-          </div>
-        )}
-
-        {editingNoteNodeIdx === node.nodeIndex && (
-          <div className={`mt-2 p-3 rounded-xl ${t.surface} border-2 border-[#0E4D34] space-y-2 font-sans shadow-md`}>
-            <textarea
-              rows={2}
-              value={noteDraft}
-              onChange={(e) => setNoteDraft(e.target.value)}
-              placeholder="Write your margin note for this passage..."
-              className={`w-full ${t.bg} border ${t.border} rounded-lg p-2 text-xs ${t.text} focus:outline-none`}
-            />
-            <div className="flex justify-end gap-2">
+        {/* Display any saved notes attached to highlighted text in this paragraph */}
+        {nodeHighlights
+          .filter((h) => h.note)
+          .map((h) => (
+            <div
+              key={h.id}
+              className="mt-2 p-2.5 rounded-lg bg-[#B8731A]/15 border-l-4 border-[#B8731A] text-xs font-sans flex items-start justify-between gap-2"
+            >
+              <div>
+                <div className="text-[10px] font-mono opacity-75 italic">
+                  "{h.selectedText.slice(0, 70)}..."
+                </div>
+                <div>
+                  <strong className="text-[#B8731A]">Note:</strong> {h.note}
+                </div>
+              </div>
               <button
-                onClick={() => setEditingNoteNodeIdx(null)}
-                className={`px-2.5 py-1 rounded border ${t.border} text-xs cursor-pointer`}
+                onClick={() =>
+                  setHighlights((prev) => prev.filter((item) => item.id !== h.id))
+                }
+                className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer shrink-0"
+                title="Delete Note"
               >
-                Cancel
-              </button>
-              <button
-                onClick={() => handleSaveNodeNote(node.nodeIndex, node.text || '')}
-                className="px-3 py-1 rounded bg-[#0E4D34] text-white text-xs font-bold cursor-pointer"
-              >
-                Save Margin Note
+                <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
-          </div>
-        )}
+          ))}
       </div>
     );
   };
@@ -1040,10 +1142,142 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     <div
       style={{
         filter: `brightness(${brightnessPercent}%) sepia(${warmthPercent}%)`,
-        touchAction: 'pan-y',
       }}
-      className={`fixed inset-0 z-50 w-screen max-w-full ${t.bg} ${t.text} flex flex-col overflow-hidden overflow-x-hidden select-none`}
+      className={`fixed inset-0 z-40 w-screen max-w-full ${t.bg} ${t.text} flex flex-col overflow-hidden overflow-x-hidden`}
     >
+      {/* =====================================================================
+          ALWAYS-ACCESSIBLE FLOATING "STOP VOICE" PILL WHEN READING ALOUD
+          (Guarantees 1-tap instant voice stop from anywhere on the screen!)
+         ===================================================================== */}
+      {isReadingAloud && (
+        <div className="fixed bottom-14 right-4 z-50 flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-rose-600 text-white shadow-2xl border-2 border-white">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#FFD60A] animate-ping" />
+          <span className="text-xs font-extrabold font-sans">Reading Aloud</span>
+          <button
+            onClick={stopReadingAloudImmediate}
+            className="px-2.5 py-1 rounded-lg bg-black/30 hover:bg-black/50 text-white text-xs font-extrabold flex items-center gap-1 cursor-pointer"
+          >
+            <Square className="w-3 h-3 fill-current" />
+            <span>Stop Voice</span>
+          </button>
+        </div>
+      )}
+
+      {/* =====================================================================
+          FLOATING TEXT-SELECTION OPTIONS POPOVER (Appears when you highlight text!)
+          Options: 4 Highlight Colors | Add Note | Speak Selection | Copy
+         ===================================================================== */}
+      {selectionMenu && (
+        <div
+          style={{
+            left: `${selectionMenu.x}px`,
+            top: `${selectionMenu.y}px`,
+            transform: 'translate(-50%, -100%)',
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          className="fixed z-50 bg-[#0C221A] text-[#FFFDF9] border-2 border-[#C88A2B] rounded-2xl p-2.5 shadow-2xl font-sans w-72 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-1.5">
+            {/* 4 Highlight Color Swatches (Click any color to highlight the selected text!) */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] font-mono text-[#E5A93C] mr-0.5">Highlight:</span>
+              {(
+                [
+                  { id: 'YELLOW', bg: 'bg-[#FFD60A]', label: 'Gold' },
+                  { id: 'EMERALD', bg: 'bg-[#10B981]', label: 'Green' },
+                  { id: 'BRASS', bg: 'bg-[#E09F3E]', label: 'Amber' },
+                  { id: 'ROSE', bg: 'bg-[#F43F5E]', label: 'Rose' },
+                ] as { id: HighlightColor; bg: string; label: string }[]
+              ).map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => handleSaveSelectionAnnotation(c.id)}
+                  title={`Highlight ${c.label}`}
+                  className={`w-5 h-5 rounded-full ${c.bg} border border-white/80 hover:scale-110 transition cursor-pointer`}
+                />
+              ))}
+            </div>
+
+            <button
+              onClick={() => {
+                window.getSelection()?.removeAllRanges();
+                setSelectionMenu(null);
+              }}
+              className="p-1 text-[#9CA8A1] hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Action Buttons for Highlighted Text: Add Note | Read Aloud | Copy */}
+          <div className="grid grid-cols-3 gap-1 pt-1 border-t border-[#285240] text-[11px] font-bold">
+            <button
+              onClick={() =>
+                setSelectionMenu((prev) =>
+                  prev ? { ...prev, showNoteInput: !prev.showNoteInput } : null
+                )
+              }
+              className="py-1.5 px-2 rounded-lg bg-[#14382A] hover:bg-[#1B4B38] text-[#E5A93C] flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <StickyNote className="w-3 h-3" />
+              <span>Add Note</span>
+            </button>
+
+            <button
+              onClick={() =>
+                handleSpeakSelectedText(selectionMenu.text, selectionMenu.nodeIndex)
+              }
+              className="py-1.5 px-2 rounded-lg bg-[#14382A] hover:bg-[#1B4B38] text-[#52D19C] flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <Volume2 className="w-3 h-3" />
+              <span>Speak</span>
+            </button>
+
+            <button
+              onClick={() => {
+                navigator.clipboard?.writeText(selectionMenu.text);
+                window.getSelection()?.removeAllRanges();
+                setSelectionMenu(null);
+              }}
+              className="py-1.5 px-2 rounded-lg bg-[#14382A] hover:bg-[#1B4B38] text-white flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <Copy className="w-3 h-3" />
+              <span>Copy</span>
+            </button>
+          </div>
+
+          {/* Note Input Field when "Add Note" is clicked on highlighted text */}
+          {selectionMenu.showNoteInput && (
+            <div className="pt-1.5 space-y-1.5">
+              <textarea
+                rows={2}
+                autoFocus
+                value={selectionMenu.noteDraft}
+                onChange={(e) =>
+                  setSelectionMenu((prev) =>
+                    prev ? { ...prev, noteDraft: e.target.value } : null
+                  )
+                }
+                placeholder="Write your note for this highlighted text..."
+                className="w-full bg-[#081711] border border-[#285240] rounded-lg p-2 text-xs text-white focus:outline-none focus:border-[#C88A2B]"
+              />
+              <button
+                onClick={() =>
+                  handleSaveSelectionAnnotation(
+                    selectionMenu.selectedColor,
+                    selectionMenu.noteDraft
+                  )
+                }
+                className="w-full py-1.5 rounded-lg bg-[#C88A2B] text-[#0C221A] font-extrabold text-xs cursor-pointer"
+              >
+                Save Highlight & Note
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Figure Lightbox Modal */}
       {zoomedImage && (
         <div
@@ -1074,116 +1308,58 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
       {/* =====================================================================
           1. APPLE BOOKS / MOON+ READER PRO TOP CHROME BAR
-          Left: Prominent Back Button + 19 Books Shelf + 4-Tab TOC/Marks/Notes/Figures Drawer
-          Center: Book Title & Cross-Book Applicable Chapter Switcher (< Prev Book | Next Book >)
-          Right: Search | Audio TTS & Auto-Scroll | Aa Appearance Settings | Page Bookmark Ribbon
+          (Leaves pr-14 on the right so the persistent Top-Right Burger Menu icon is always accessible!)
          ===================================================================== */}
       {chromeVisible && (
         <header
-          className={`${t.barBg} border-b ${t.border} px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-30 shadow-sm safe-top-header`}
+          className={`${t.barBg} border-b ${t.border} pl-3 pr-14 sm:pl-5 sm:pr-16 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-30 safe-top-header`}
         >
-          {/* Left: Prominent Back Button + 19 Books + TOC Drawer Button */}
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               onClick={() => {
-                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-                setAutoScrollActive(false);
-                if (onReturnToCourseLesson && returnLessonTitle) {
-                  onReturnToCourseLesson();
-                } else if (onExitReaderToMainMenu) {
-                  onExitReaderToMainMenu();
-                } else {
-                  setMode('SHELF');
-                }
+                stopReadingAloudImmediate();
+                setMode('SHELF');
               }}
-              className="px-3.5 py-1.5 rounded-xl bg-[#0E4D34] hover:bg-[#146C48] text-[#FFFDF9] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-sm shrink-0"
-              title="Exit Fullscreen ePub Reader"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>{returnLessonTitle ? 'Back to Lesson' : 'Back'}</span>
-            </button>
-
-            <button
-              onClick={() => setMode('SHELF')}
-              className={`px-2.5 py-1.5 rounded-xl border ${t.border} ${t.surface} text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0`}
-              title="All 19 Standalone Books"
+              className={`px-2.5 py-1.5 rounded-lg border ${t.border} ${t.surface} text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0`}
+              title="All 19 Books"
             >
               <BookOpen className={`w-3.5 h-3.5 ${t.accentText}`} />
-              <span className="hidden sm:inline">19 Books</span>
+              <span>Books</span>
             </button>
 
-            {/* Drawer Toggle (Chapters / Bookmarks / Highlights / Figures) */}
             <button
               onClick={() =>
                 setLeftDrawerTab((prev) => (prev === 'CLOSED' ? 'CHAPTERS' : 'CLOSED'))
               }
-              className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 ${
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 ${
                 leftDrawerTab !== 'CLOSED'
                   ? 'bg-[#0E4D34] text-white border-[#0E4D34]'
                   : `${t.surface} ${t.border}`
               }`}
-              title="Open Table of Contents, Bookmarks, Margin Notes & Figures"
+              title="Open Table of Contents, Bookmarks, Notes & Figures"
             >
-              <List className="w-4 h-4" />
+              <List className="w-3.5 h-3.5" />
               <span>
-                Contents (Ch {activeChapter.chapterNumber}/{currentBook.chapters.length})
+                Ch {activeChapter.chapterNumber}/{currentBook.chapters.length}
               </span>
             </button>
           </div>
 
-          {/* Center: Book Title + Cross-Book Applicable Chapter Switcher */}
           <div className="hidden md:flex items-center gap-2 min-w-0">
             <span
               style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-              className="text-xs font-bold truncate max-w-[230px]"
+              className="text-xs font-bold truncate max-w-[260px]"
             >
               {currentBook.title}
             </span>
-
-            {applicableChapters.length > 1 && onStepApplicableChapter && (
-              <div
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-xl border ${t.border} ${t.surface} text-[11px] font-bold shrink-0`}
-              >
-                <button
-                  onClick={() =>
-                    onStepApplicableChapter(
-                      (activeApplicableIdx - 1 + applicableChapters.length) %
-                        applicableChapters.length
-                    )
-                  }
-                  className={`hover:${t.accentText} flex items-center cursor-pointer`}
-                  title="Previous Applicable Book for This Module/Lesson"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  <span>Prev Book</span>
-                </button>
-                <span className={`font-mono text-[10px] ${t.accentText} px-1 font-extrabold`}>
-                  {activeApplicableIdx + 1}/{applicableChapters.length}
-                </span>
-                <button
-                  onClick={() =>
-                    onStepApplicableChapter(
-                      (activeApplicableIdx + 1) % applicableChapters.length
-                    )
-                  }
-                  className={`hover:${t.accentText} flex items-center cursor-pointer`}
-                  title="Next Applicable Book for This Module/Lesson"
-                >
-                  <span>Next Book</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
           </div>
 
-          {/* Right: Complete Apple Books / Moon+ Reader Controls (Search, Audio/Auto-Scroll, Aa Appearance, Bookmark) */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {/* 1. In-Book Search Button */}
+          <div className="flex items-center gap-1 shrink-0">
             <button
               onClick={() =>
                 setActiveTopPanel((p) => (p === 'SEARCH' ? 'NONE' : 'SEARCH'))
               }
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 cursor-pointer ${
+              className={`p-1.5 rounded-lg border text-xs font-bold flex items-center gap-1 cursor-pointer ${
                 activeTopPanel === 'SEARCH'
                   ? 'bg-[#0E4D34] text-white border-[#0E4D34]'
                   : `${t.surface} ${t.border}`
@@ -1192,55 +1368,62 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               aria-label="Search Inside Book"
             >
               <Search className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Search</span>
             </button>
 
-            {/* 2. Audio TTS & Moon+ Auto-Scroll Teleprompter Button */}
-            <button
-              onClick={() =>
-                setActiveTopPanel((p) => (p === 'TTS_AUDIO' ? 'NONE' : 'TTS_AUDIO'))
-              }
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 cursor-pointer ${
-                activeTopPanel === 'TTS_AUDIO' || isReadingAloud || autoScrollActive
-                  ? 'bg-[#0E4D34] text-white border-[#0E4D34]'
-                  : `${t.surface} ${t.border}`
-              }`}
-              title="Read Aloud (TTS) & Auto-Scroll Controls"
-            >
-              <Volume2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Audio / Scroll</span>
-            </button>
+            {/* Direct Read-Aloud / Stop Toggle + Audio Panel */}
+            {isReadingAloud ? (
+              <button
+                onClick={stopReadingAloudImmediate}
+                className="px-2.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-extrabold flex items-center gap-1 cursor-pointer shadow"
+                title="Stop Voice Immediately"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+                <span>Stop</span>
+              </button>
+            ) : (
+              <button
+                onClick={() =>
+                  setActiveTopPanel((p) => (p === 'TTS_AUDIO' ? 'NONE' : 'TTS_AUDIO'))
+                }
+                className={`px-2 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1 cursor-pointer ${
+                  activeTopPanel === 'TTS_AUDIO' || autoScrollActive
+                    ? 'bg-[#0E4D34] text-white border-[#0E4D34]'
+                    : `${t.surface} ${t.border}`
+                }`}
+                title="Read Aloud (Neural Voice) & Auto-Scroll Controls"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+              </button>
+            )}
 
-            {/* 3. `Aa` Typography, Themes, Brightness, Layout & Margins Inspector */}
             <button
               onClick={() =>
                 setActiveTopPanel((p) =>
                   p === 'AA_TYPOGRAPHY' ? 'NONE' : 'AA_TYPOGRAPHY'
                 )
               }
-              className={`px-3 py-1.5 rounded-xl border text-xs font-extrabold flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-extrabold flex items-center gap-1 cursor-pointer ${
                 activeTopPanel === 'AA_TYPOGRAPHY'
                   ? 'bg-[#0E4D34] text-white border-[#0E4D34]'
                   : `${t.surface} ${t.border}`
               }`}
-              title="Aa Appearance, Themes, Fonts, Margins & Page Layout"
+              title="Aa Appearance, Themes, Fonts & Margins"
             >
               <Sliders className="w-3.5 h-3.5" />
               <span>Aa</span>
             </button>
 
-            {/* 4. Bookmark Ribbon Toggle */}
             <button
               onClick={handleToggleBookmarkPage}
-              className={`p-2 rounded-xl border cursor-pointer ${
+              className={`p-1.5 rounded-lg border cursor-pointer ${
                 isCurrentPageBookmarked
                   ? 'bg-[#B8731A] text-white border-[#B8731A]'
                   : `${t.surface} ${t.border}`
               }`}
-              title={isCurrentPageBookmarked ? 'Page Bookmarked' : 'Bookmark This Page'}
+              title={isCurrentPageBookmarked ? 'Chapter Bookmarked' : 'Bookmark This Chapter'}
               aria-label="Bookmark Page"
             >
-              <BookMarked className="w-4 h-4" />
+              <BookMarked className="w-3.5 h-3.5" />
             </button>
           </div>
         </header>
@@ -1251,17 +1434,16 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
          ===================================================================== */}
       {chromeVisible && activeTopPanel === 'AA_TYPOGRAPHY' && (
         <div
-          className={`${t.barBg} border-b ${t.border} px-4 py-3.5 z-30 shadow-xl space-y-3 text-xs`}
+          className={`${t.barBg} border-b ${t.border} px-4 py-3 z-30 shadow-lg space-y-2.5 text-xs`}
         >
-          <div className="max-w-4xl mx-auto space-y-3">
-            {/* Row 1: Brightness & Eye-Comfort Warmth Sliders + 5 Reading Themes */}
+          <div className="max-w-4xl mx-auto space-y-2.5">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
               <div className="md:col-span-5 flex items-center gap-3">
                 <Sun className="w-4 h-4 text-[#B8731A] shrink-0" />
                 <div className="flex-1 space-y-1">
                   <div className="flex justify-between text-[10px] font-mono font-bold">
                     <span>Brightness ({brightnessPercent}%)</span>
-                    <span>Eye Warmth ({warmthPercent}%)</span>
+                    <span>Warmth ({warmthPercent}%)</span>
                   </div>
                   <div className="flex gap-2">
                     <input
@@ -1286,22 +1468,21 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                 </div>
               </div>
 
-              {/* 5 Color Themes */}
               <div className="md:col-span-7 flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] font-mono uppercase opacity-75 mr-1">Theme:</span>
                 {(
                   [
-                    { id: 'SEPIA', label: 'Editorial Sepia' },
-                    { id: 'DAYLIGHT', label: 'Paper Daylight' },
-                    { id: 'SAGE_GREEN', label: 'Sage Eye-Care' },
-                    { id: 'NIGHT', label: 'Oxford Night' },
-                    { id: 'AMOLED', label: 'OLED Black' },
+                    { id: 'SEPIA', label: 'Sepia' },
+                    { id: 'DAYLIGHT', label: 'Daylight' },
+                    { id: 'SAGE_GREEN', label: 'Sage' },
+                    { id: 'NIGHT', label: 'Night' },
+                    { id: 'AMOLED', label: 'OLED' },
                   ] as { id: ReaderTheme; label: string }[]
                 ).map((th) => (
                   <button
                     key={th.id}
                     onClick={() => setTheme(th.id)}
-                    className={`px-2.5 py-1.5 rounded-xl font-bold border cursor-pointer ${
+                    className={`px-2 py-1 rounded-lg font-bold border cursor-pointer ${
                       theme === th.id
                         ? 'bg-[#0E4D34] text-white border-[#0E4D34]'
                         : `${t.surface} ${t.border}`
@@ -1313,22 +1494,20 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               </div>
             </div>
 
-            {/* Row 2: Font Family, Font Size, Line Height, Margins, Alignment & Layout Flow */}
             <div className="pt-2 border-t border-current/10 flex flex-wrap items-center justify-between gap-2">
-              {/* Font Family */}
               <div className="flex items-center gap-1">
                 {(
                   [
-                    { id: 'SERIF_GEORGIA', label: 'Georgia Serif' },
-                    { id: 'BOOK_PALATINO', label: 'Palatino Book' },
-                    { id: 'SANS_INTER', label: 'Inter Sans' },
+                    { id: 'SERIF_GEORGIA', label: 'Georgia' },
+                    { id: 'BOOK_PALATINO', label: 'Palatino' },
+                    { id: 'SANS_INTER', label: 'Inter' },
                     { id: 'MONO_JETBRAINS', label: 'Mono' },
                   ] as { id: ReaderFontFamily; label: string }[]
                 ).map((ff) => (
                   <button
                     key={ff.id}
                     onClick={() => setFontFamily(ff.id)}
-                    className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer ${
+                    className={`px-2 py-1 rounded-lg font-bold border cursor-pointer ${
                       fontFamily === ff.id
                         ? 'bg-[#0E4D34] text-white border-[#0E4D34]'
                         : `${t.surface} ${t.border}`
@@ -1339,25 +1518,23 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                 ))}
               </div>
 
-              {/* Font Size A- / A+ */}
-              <div className={`flex items-center gap-1 px-2 py-1 rounded-xl border ${t.border} ${t.surface}`}>
+              <div className={`flex items-center gap-1 px-2 py-1 rounded-lg border ${t.border} ${t.surface}`}>
                 <button
                   onClick={() => setFontSize((s) => Math.max(13, s - 1))}
-                  className="px-2 font-bold cursor-pointer"
+                  className="px-1.5 font-bold cursor-pointer"
                 >
                   A-
                 </button>
                 <span className="font-mono text-[11px] px-1 font-bold">{fontSize}px</span>
                 <button
                   onClick={() => setFontSize((s) => Math.min(28, s + 1))}
-                  className="px-2 font-bold cursor-pointer"
+                  className="px-1.5 font-bold cursor-pointer"
                 >
                   A+
                 </button>
               </div>
 
-              {/* Line Spacing */}
-              <div className={`flex items-center gap-1 px-2 py-1 rounded-xl border ${t.border} ${t.surface}`}>
+              <div className={`flex items-center gap-1 px-2 py-1 rounded-lg border ${t.border} ${t.surface}`}>
                 <span className="text-[10px] font-mono opacity-75">Line:</span>
                 {[1.45, 1.75, 2.1].map((lh) => (
                   <button
@@ -1372,8 +1549,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                 ))}
               </div>
 
-              {/* Margins */}
-              <div className={`flex items-center gap-1 px-2 py-1 rounded-xl border ${t.border} ${t.surface}`}>
+              <div className={`flex items-center gap-1 px-2 py-1 rounded-lg border ${t.border} ${t.surface}`}>
                 <span className="text-[10px] font-mono opacity-75">Margins:</span>
                 {(['NARROW', 'NORMAL', 'WIDE'] as const).map((mw) => (
                   <button
@@ -1388,10 +1564,9 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                 ))}
               </div>
 
-              {/* Text Alignment (Justify vs Left) */}
               <button
                 onClick={() => setTextAlignJustify((prev) => !prev)}
-                className={`px-2.5 py-1 rounded-xl border ${t.border} ${t.surface} font-bold flex items-center gap-1 cursor-pointer`}
+                className={`px-2 py-1 rounded-lg border ${t.border} ${t.surface} font-bold flex items-center gap-1 cursor-pointer`}
               >
                 {textAlignJustify ? (
                   <>
@@ -1405,65 +1580,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                   </>
                 )}
               </button>
-
-              {/* Page Layout Flow: 1-Page | 2-Page Spread | Vertical Scroll */}
-              <div className={`flex items-center gap-1 px-1.5 py-1 rounded-xl border ${t.border} ${t.surface}`}>
-                <button
-                  onClick={() => {
-                    setFlowMode('PAGINATED_1PAGE');
-                    setCurrentPageIdx(0);
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer ${
-                    flowMode === 'PAGINATED_1PAGE' ? 'bg-[#0E4D34] text-white' : ''
-                  }`}
-                >
-                  1-Page
-                </button>
-                <button
-                  onClick={() => {
-                    setFlowMode('PAGINATED_2PAGE_SPREAD');
-                    setCurrentPageIdx(0);
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
-                    flowMode === 'PAGINATED_2PAGE_SPREAD' ? 'bg-[#0E4D34] text-white' : ''
-                  }`}
-                >
-                  <Columns className="w-3 h-3" />
-                  <span>2-Page</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setFlowMode('CONTINUOUS_VERTICAL');
-                    setCurrentPageIdx(0);
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer ${
-                    flowMode === 'CONTINUOUS_VERTICAL' ? 'bg-[#0E4D34] text-white' : ''
-                  }`}
-                >
-                  Scroll
-                </button>
-              </div>
-
-              {/* Marker Color Picker */}
-              <div className={`flex items-center gap-1.5 px-2 py-1 rounded-xl border ${t.border} ${t.surface}`}>
-                <span className="text-[10px] font-mono opacity-75">Marker:</span>
-                {(
-                  [
-                    { id: 'YELLOW', bg: 'bg-amber-400' },
-                    { id: 'EMERALD', bg: 'bg-emerald-500' },
-                    { id: 'BRASS', bg: 'bg-[#B8731A]' },
-                    { id: 'ROSE', bg: 'bg-rose-400' },
-                  ] as { id: HighlightColor; bg: string }[]
-                ).map((mc) => (
-                  <button
-                    key={mc.id}
-                    onClick={() => setActiveMarkerColor(mc.id)}
-                    className={`w-4 h-4 rounded-full ${mc.bg} cursor-pointer ${
-                      activeMarkerColor === mc.id ? 'ring-2 ring-[#0E4D34] scale-110' : 'opacity-60'
-                    }`}
-                  />
-                ))}
-              </div>
             </div>
           </div>
         </div>
@@ -1471,7 +1587,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
       {/* POPOVER 2: IN-BOOK FULL-TEXT SEARCH */}
       {chromeVisible && activeTopPanel === 'SEARCH' && (
-        <div className={`${t.barBg} border-b ${t.border} px-4 py-3 z-30 shadow-xl`}>
+        <div className={`${t.barBg} border-b ${t.border} px-4 py-3 z-30 shadow-lg`}>
           <div className="max-w-3xl mx-auto space-y-2.5">
             <div className="flex items-center gap-2">
               <input
@@ -1480,11 +1596,11 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={`Search all ${currentBook.chapters.length} chapters in ${currentBook.title}...`}
-                className={`flex-1 px-3.5 py-2 rounded-xl border ${t.border} ${t.surface} text-xs focus:outline-none`}
+                className={`flex-1 px-3 py-1.5 rounded-lg border ${t.border} ${t.surface} text-xs focus:outline-none`}
               />
               <button
                 onClick={() => setActiveTopPanel('NONE')}
-                className="px-3 py-2 rounded-xl bg-[#0E4D34] text-white text-xs font-bold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#0E4D34] text-white text-xs font-bold cursor-pointer"
               >
                 Close
               </button>
@@ -1498,7 +1614,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                       handleSelectChapter(res.cIdx);
                       setActiveTopPanel('NONE');
                     }}
-                    className={`w-full text-left p-2.5 rounded-xl border ${t.border} ${t.surface} text-xs hover:border-[#0E4D34] cursor-pointer`}
+                    className={`w-full text-left p-2 rounded-lg border ${t.border} ${t.surface} text-xs hover:border-[#0E4D34] cursor-pointer`}
                   >
                     <div className={`font-mono text-[10px] font-bold ${t.accentText}`}>
                       Chapter {res.chNum}: {res.chTitle}
@@ -1512,83 +1628,104 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
         </div>
       )}
 
-      {/* POPOVER 3: READ-ALOUD (TTS) & MOON+ AUTO-SCROLL TELEPROMPTER BAR */}
+      {/* POPOVER 3: REALISTIC NEURAL VOICE READ-ALOUD (TTS) & AUTO-SCROLL BAR */}
       {chromeVisible && activeTopPanel === 'TTS_AUDIO' && (
-        <div className={`${t.barBg} border-b ${t.border} px-4 py-3 z-30 shadow-xl text-xs`}>
-          <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-4">
-            {/* Voice Narrator Controls */}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={handleToggleAudio}
-                className={`px-3.5 py-1.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer ${
-                  isReadingAloud
-                    ? 'bg-rose-700 text-white'
-                    : 'bg-[#0E4D34] text-white'
-                }`}
-              >
-                {isReadingAloud ? (
-                  <>
-                    <Square className="w-3.5 h-3.5" />
-                    <span>Stop Read-Aloud</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>Start Read-Aloud (TTS)</span>
-                  </>
-                )}
-              </button>
+        <div className={`${t.barBg} border-b ${t.border} px-4 py-3 z-30 shadow-lg text-xs`}>
+          <div className="max-w-4xl mx-auto space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={handleToggleAudio}
+                  className={`px-3.5 py-1.5 rounded-lg font-extrabold flex items-center gap-1.5 cursor-pointer shadow ${
+                    isReadingAloud
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-[#0E4D34] text-white'
+                  }`}
+                >
+                  {isReadingAloud ? (
+                    <>
+                      <Square className="w-3.5 h-3.5 fill-current" />
+                      <span>Stop Voice</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Start Neural Voice</span>
+                    </>
+                  )}
+                </button>
 
-              <div className={`flex items-center gap-1 px-2 py-1 rounded-xl border ${t.border} ${t.surface}`}>
-                <span className="text-[10px] font-mono opacity-75">Voice Speed:</span>
-                {[0.9, 1.05, 1.25, 1.5, 1.75].map((spd) => (
-                  <button
-                    key={spd}
-                    onClick={() => setTtsSpeed(spd)}
-                    className={`px-1.5 py-0.5 rounded font-mono text-[11px] cursor-pointer ${
-                      ttsSpeed === spd ? 'bg-[#0E4D34] text-white font-bold' : ''
-                    }`}
+                {/* Natural / Neural Voice Selector */}
+                {availableVoices.length > 0 && (
+                  <select
+                    value={selectedVoiceURI}
+                    onChange={(e) => {
+                      setSelectedVoiceURI(e.target.value);
+                      if (isReadingAloud) {
+                        stopReadingAloudImmediate();
+                      }
+                    }}
+                    aria-label="Select Realistic Voice"
+                    className={`px-2.5 py-1.5 rounded-lg border ${t.border} ${t.surface} text-[11px] font-bold max-w-[220px] truncate`}
                   >
-                    {spd}x
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Moon+ Reader Hands-Free Auto-Scroll Teleprompter */}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => setAutoScrollActive((prev) => !prev)}
-                className={`px-3.5 py-1.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer ${
-                  autoScrollActive
-                    ? 'bg-[#B8731A] text-white'
-                    : `${t.surface} border ${t.border}`
-                }`}
-              >
-                {autoScrollActive ? (
-                  <>
-                    <Pause className="w-3.5 h-3.5" />
-                    <span>Pause Auto-Scroll</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-3.5 h-3.5" />
-                    <span>Moon+ Hands-Free Auto-Scroll</span>
-                  </>
+                    {availableVoices.slice(0, 12).map((v) => (
+                      <option key={v.voiceURI} value={v.voiceURI}>
+                        {v.name} ({v.lang})
+                      </option>
+                    ))}
+                  </select>
                 )}
-              </button>
 
-              <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border ${t.border} ${t.surface}`}>
-                <span className="text-[10px] font-mono opacity-75">Scroll Speed:</span>
-                <input
-                  type="range"
-                  min={1}
-                  max={6}
-                  value={autoScrollSpeed}
-                  onChange={(e) => setAutoScrollSpeed(Number(e.target.value))}
-                  aria-label="Auto-Scroll Speed"
-                  className="w-20 accent-[#0E4D34] cursor-pointer"
-                />
+                <div className={`flex items-center gap-1 px-2 py-1 rounded-lg border ${t.border} ${t.surface}`}>
+                  <span className="text-[10px] font-mono opacity-75">Speed:</span>
+                  {[0.9, 1.0, 1.1, 1.25, 1.5].map((spd) => (
+                    <button
+                      key={spd}
+                      onClick={() => setTtsSpeed(spd)}
+                      className={`px-1.5 py-0.5 rounded font-mono text-[11px] cursor-pointer ${
+                        ttsSpeed === spd ? 'bg-[#0E4D34] text-white font-bold' : ''
+                      }`}
+                    >
+                      {spd}x
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => setAutoScrollActive((prev) => !prev)}
+                  className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 cursor-pointer ${
+                    autoScrollActive
+                      ? 'bg-[#B8731A] text-white'
+                      : `${t.surface} border ${t.border}`
+                  }`}
+                >
+                  {autoScrollActive ? (
+                    <>
+                      <Pause className="w-3.5 h-3.5" />
+                      <span>Pause Scroll</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5" />
+                      <span>Auto-Scroll</span>
+                    </>
+                  )}
+                </button>
+
+                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${t.border} ${t.surface}`}>
+                  <span className="text-[10px] font-mono opacity-75">Rate:</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={6}
+                    value={autoScrollSpeed}
+                    onChange={(e) => setAutoScrollSpeed(Number(e.target.value))}
+                    aria-label="Auto-Scroll Speed"
+                    className="w-16 accent-[#0E4D34] cursor-pointer"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -1596,15 +1733,15 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       )}
 
       {/* =====================================================================
-          3. MIDDLE BOOK VIEWPORT: 4-Tab Left Drawer (Chapters / Bookmarks / Highlights / Figures) + Book Pages
+          3. MIDDLE BOOK VIEWPORT:
+          - Dedicated 24px Left & Right Screen-Edge Gesture Strips for Chapter Forward/Back
+          - Smooth Native Vertical Scroll Container in the Center (Drag up & down smoothly!)
          ===================================================================== */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
-        {/* LEFT MULTI-TAB DRAWER (Table of Contents | Bookmarks | Highlights & Notes | Figures) */}
         {leftDrawerTab !== 'CLOSED' && (
           <aside
-            className={`w-80 border-r ${t.border} ${t.surface} flex flex-col min-h-0 shrink-0 z-20 shadow-xl`}
+            className={`w-76 border-r ${t.border} ${t.surface} flex flex-col min-h-0 shrink-0 z-20 shadow-xl`}
           >
-            {/* 4 Drawer Tabs */}
             <div className="p-2 border-b border-current/10 grid grid-cols-4 gap-1 text-[11px] font-bold">
               <button
                 onClick={() => setLeftDrawerTab('CHAPTERS')}
@@ -1640,7 +1777,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               </button>
             </div>
 
-            {/* Drawer Content */}
             <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5 pb-12">
               {leftDrawerTab === 'CHAPTERS' &&
                 currentBook.chapters.map((ch, idx) => {
@@ -1670,8 +1806,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               {leftDrawerTab === 'BOOKMARKS' &&
                 (bookmarks.filter((b) => b.bookId === currentBook.bookId).length === 0 ? (
                   <p className="text-xs opacity-70 p-2">
-                    No bookmarks yet. Tap the Bookmark ribbon icon in the top-right bar to save
-                    any page.
+                    No bookmarks yet. Tap the Bookmark ribbon icon in the top bar to save any chapter.
                   </p>
                 ) : (
                   bookmarks
@@ -1683,14 +1818,12 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                       >
                         <button
                           onClick={() => {
-                            setSelectedChapIdx(bm.chapterIdx);
-                            setCurrentPageIdx(bm.pageIdx);
-                            setLeftDrawerTab('CLOSED');
+                            handleSelectChapter(bm.chapterIdx);
                           }}
                           className="text-left min-w-0 flex-1 cursor-pointer"
                         >
                           <div className={`font-mono text-[10px] ${t.accentText} font-bold`}>
-                            Ch {bm.chapterNumber} • Page {bm.pageIdx + 1}
+                            Ch {bm.chapterNumber} • {bm.scrollPercent}%
                           </div>
                           <div className="truncate font-semibold">{bm.chapterTitle}</div>
                         </button>
@@ -1719,8 +1852,8 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                   </div>
                   {highlights.filter((h) => h.bookId === currentBook.bookId).length === 0 ? (
                     <p className="text-xs opacity-70 p-2">
-                      No highlights or margin notes yet. Click "Highlight" or "Margin Note" under
-                      any paragraph while reading.
+                      Select/highlight any text on the page with your finger or mouse to highlight
+                      or add a note.
                     </p>
                   ) : (
                     highlights
@@ -1733,8 +1866,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                           <div className="flex items-center justify-between">
                             <button
                               onClick={() => {
-                                setSelectedChapIdx(hl.chapterIdx);
-                                setLeftDrawerTab('CLOSED');
+                                handleSelectChapter(hl.chapterIdx);
                               }}
                               className={`font-mono text-[10px] font-bold ${t.accentText} cursor-pointer`}
                             >
@@ -1751,7 +1883,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                          <p className="italic text-[11px]">"{hl.snippet}..."</p>
+                          <p className="italic text-[11px]">"{hl.selectedText}"</p>
                           {hl.note && (
                             <div className="p-1.5 rounded bg-[#B8731A]/15 text-[11px] font-semibold">
                               Note: {hl.note}
@@ -1785,55 +1917,55 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           </aside>
         )}
 
-        {/* Left Backward Page-Turn Margin Button */}
-        <button
-          disabled={safeChapIdx === 0 && safePageIdx === 0}
-          onClick={handlePrevPage}
-          className={`w-8 sm:w-12 shrink-0 flex items-center justify-center border-r ${t.border} hover:bg-[#0E4D34]/10 transition cursor-pointer disabled:opacity-20`}
-          aria-label="Scroll Backward / Previous Page"
-          title="Previous Page / Scroll Backward"
-        >
-          <ChevronLeft className={`w-5 h-5 ${t.accentText}`} />
-        </button>
+        {/* DEDICATED LEFT SCREEN-EDGE GESTURE STRIP (Drag on the left edge for Previous Chapter) */}
+        <div
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            if (touch) edgeSwipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(e) => {
+            const touch = e.changedTouches[0];
+            if (touch && edgeSwipeStartRef.current) {
+              const dx = touch.clientX - edgeSwipeStartRef.current.x;
+              if (Math.abs(dx) >= 18) handlePrevChapter();
+              edgeSwipeStartRef.current = null;
+            }
+          }}
+          onMouseDown={(e) => {
+            edgeSwipeStartRef.current = { x: e.clientX, y: e.clientY };
+          }}
+          onMouseUp={(e) => {
+            if (edgeSwipeStartRef.current) {
+              const dx = e.clientX - edgeSwipeStartRef.current.x;
+              if (Math.abs(dx) >= 10) handlePrevChapter();
+              edgeSwipeStartRef.current = null;
+            }
+          }}
+          title="Drag edge for Previous Chapter"
+          className="w-5 sm:w-7 shrink-0 h-full z-10 select-none"
+        />
 
-        {/* THE BOOK PAGE CANVAS */}
+        {/* THE BOOK PAGE CANVAS (100% Smooth Vertical Up & Down Scroll + Native Text Selection!) */}
         <div
           ref={pageBodyRef}
-          onWheel={handleWheelScrollOnPage}
-          onClick={() => {
-            if (activeTopPanel !== 'NONE') setActiveTopPanel('NONE');
-          }}
+          onScroll={handleBodyScroll}
+          onMouseUp={handleCheckTextSelection}
+          onTouchEnd={() => setTimeout(handleCheckTextSelection, 60)}
           style={{
             fontFamily: fontStackMap[fontFamily],
             fontSize: `${fontSize}px`,
             lineHeight,
-            touchAction: 'pan-y',
+            WebkitOverflowScrolling: 'touch',
           }}
-          className={`flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-hidden py-6 mx-auto w-full break-words ${
-            flowMode === 'PAGINATED_2PAGE_SPREAD' ? 'px-6 max-w-6xl' : marginClass
-          }`}
+          className={`flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-hidden py-5 mx-auto w-full break-words select-text ${marginClass}`}
         >
           {/* Running Editorial Header inside Page */}
           <div
-            className={`flex items-center justify-between font-sans text-[11px] ${t.muted} pb-3 mb-5 border-b ${t.border}`}
+            className={`flex items-center justify-between font-sans text-[11px] ${t.muted} pb-2.5 mb-4 border-b ${t.border}`}
           >
-            <div className="flex items-center gap-2 truncate">
-              {(safePageIdx > 0 || safeChapIdx > 0) && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handlePrevPage();
-                  }}
-                  className={`${t.accentText} hover:underline font-bold flex items-center gap-0.5 cursor-pointer shrink-0`}
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  <span>{safePageIdx > 0 ? `Prev Page` : `Prev Ch`}</span>
-                </button>
-              )}
-              <span className="truncate font-serif italic">
-                {currentBook.title} — Ch. {activeChapter.chapterNumber}: {activeChapter.title}
-              </span>
-            </div>
+            <span className="truncate font-serif italic">
+              {currentBook.title} — Ch. {activeChapter.chapterNumber}: {activeChapter.title}
+            </span>
 
             <div className="flex items-center gap-2 shrink-0 font-mono">
               <span>~{estMinutesRemaining} min left</span>
@@ -1845,25 +1977,23 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                 }}
                 className={`${t.accentText} hover:underline font-bold cursor-pointer`}
               >
-                {chromeVisible ? 'Focus Mode' : 'Show Controls'}
+                {chromeVisible ? 'Focus' : 'Controls'}
               </button>
             </div>
           </div>
 
-          {safePageIdx === 0 && (
-            <div className={`pb-5 mb-6 border-b-2 ${t.border} space-y-1.5`}>
-              <div className={`text-xs font-mono font-bold uppercase tracking-wider ${t.accentText}`}>
-                CHAPTER {activeChapter.chapterNumber} OF {currentBook.chapters.length} •{' '}
-                {storedChapterPercent}% COMPLETED
-              </div>
-              <h1
-                style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                className="text-xl sm:text-3xl font-bold leading-tight break-words"
-              >
-                {activeChapter.title}
-              </h1>
+          <div className={`pb-4 mb-5 border-b-2 ${t.border} space-y-1.5`}>
+            <div className={`text-xs font-mono font-bold uppercase tracking-wider ${t.accentText}`}>
+              CHAPTER {activeChapter.chapterNumber} OF {currentBook.chapters.length} •{' '}
+              {storedChapterPercent}% READ
             </div>
-          )}
+            <h1
+              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+              className="text-xl sm:text-3xl font-bold leading-tight break-words"
+            >
+              {activeChapter.title}
+            </h1>
+          </div>
 
           {activeVideoEmbed && (
             <div
@@ -1890,80 +2020,72 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             </div>
           )}
 
-          {/* 2-PAGE SPREAD OR 1-PAGE / SCROLL FLOW */}
-          {flowMode === 'PAGINATED_2PAGE_SPREAD' ? (
-            <div className={`grid grid-cols-1 lg:grid-cols-2 gap-8 lg:divide-x ${t.border}`}>
-              <div className="space-y-4">
-                {leftSpreadNodes.map((node, i) => renderFlowNode(node, i))}
-              </div>
-              <div className="space-y-4 lg:pl-8">
-                {rightSpreadNodes.map((node, i) => renderFlowNode(node, i + 3))}
-              </div>
-            </div>
-          ) : (
-            <div>{pageNodes.map((node, i) => renderFlowNode(node, i))}</div>
-          )}
+          {/* Full Chapter Continuous Flow (Smooth scrolling both down AND back up!) */}
+          <div className="pb-16">
+            {inlineFlow.map((node, i) => renderFlowNode(node, i))}
+          </div>
         </div>
 
-        {/* Right Forward Page-Turn Margin Button */}
-        <button
-          disabled={
-            safeChapIdx >= currentBook.chapters.length - 1 && safePageIdx >= totalPages - 1
-          }
-          onClick={handleNextPage}
-          className={`w-8 sm:w-12 shrink-0 flex items-center justify-center border-l ${t.border} hover:bg-[#0E4D34]/10 transition cursor-pointer disabled:opacity-20`}
-          aria-label="Next Page"
-          title="Next Page / Scroll Forward"
-        >
-          <ChevronRight className={`w-5 h-5 ${t.accentText}`} />
-        </button>
+        {/* DEDICATED RIGHT SCREEN-EDGE GESTURE STRIP (Drag on the right edge for Next Chapter) */}
+        <div
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            if (touch) edgeSwipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(e) => {
+            const touch = e.changedTouches[0];
+            if (touch && edgeSwipeStartRef.current) {
+              const dx = touch.clientX - edgeSwipeStartRef.current.x;
+              if (Math.abs(dx) >= 18) handleNextChapter();
+              edgeSwipeStartRef.current = null;
+            }
+          }}
+          onMouseDown={(e) => {
+            edgeSwipeStartRef.current = { x: e.clientX, y: e.clientY };
+          }}
+          onMouseUp={(e) => {
+            if (edgeSwipeStartRef.current) {
+              const dx = e.clientX - edgeSwipeStartRef.current.x;
+              if (Math.abs(dx) >= 10) handleNextChapter();
+              edgeSwipeStartRef.current = null;
+            }
+          }}
+          title="Drag edge for Next Chapter"
+          className="w-5 sm:w-7 shrink-0 h-full z-10 select-none"
+        />
       </div>
 
       {/* =====================================================================
-          4. APPLE BOOKS / MOON+ READER PRO BOTTOM STATUS & SCRUBBER BAR
-          Shows Prev Ch/Page | Interactive Page Scrubber Slider | Chapter % | Book % | Next Page/Ch
+          4. MINIMALIST BOTTOM CHAPTER PROGRESS SCRUBBER BAR
          ===================================================================== */}
       {chromeVisible && (
         <footer
-          className={`${t.barBg} border-t ${t.border} px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 shrink-0 z-30 safe-bottom-footer`}
+          className={`${t.barBg} border-t ${t.border} px-4 py-2 flex items-center justify-center gap-3 shrink-0 z-30 safe-bottom-footer`}
         >
-          <button
-            disabled={safeChapIdx === 0 && safePageIdx === 0}
-            onClick={handlePrevPage}
-            className={`px-3 py-1.5 rounded-xl border ${t.border} ${t.surface} text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35 shrink-0`}
-          >
-            <ChevronLeft className="w-4 h-4" />
-            <span>{safePageIdx > 0 ? 'Prev Page' : 'Prev Ch'}</span>
-          </button>
-
           <div className="flex items-center gap-3 flex-1 max-w-xl mx-auto min-w-0">
-            <span className="hidden sm:inline text-[11px] font-mono opacity-80 whitespace-nowrap">
-              Ch {activeChapter.chapterNumber} ({storedChapterPercent}%)
+            <span className="text-[10px] font-mono opacity-80 whitespace-nowrap">
+              Ch {activeChapter.chapterNumber}/{currentBook.chapters.length}
             </span>
             <input
               type="range"
               min={0}
-              max={Math.max(0, totalPages - 1)}
-              value={safePageIdx}
-              onChange={(e) => setCurrentPageIdx(Number(e.target.value))}
-              aria-label="ePub Page Slider"
+              max={100}
+              value={scrollPercent}
+              onChange={(e) => {
+                const pct = Number(e.target.value);
+                setScrollPercent(pct);
+                const el = pageBodyRef.current;
+                if (el) {
+                  el.scrollTop = ((el.scrollHeight - el.clientHeight) * pct) / 100;
+                }
+              }}
+              aria-label="Chapter Scroll Slider"
               className="flex-1 min-w-0 accent-[#0E4D34] cursor-pointer"
             />
-            <span className={`text-[11px] font-mono font-bold ${t.accentText} whitespace-nowrap shrink-0`}>
-              Pg {safePageIdx + 1}/{totalPages} • Book {currentBookOverallPercent}%
+            <span className={`text-[10px] font-mono font-bold ${t.accentText} whitespace-nowrap shrink-0`}>
+              {scrollPercent}% • Book {currentBookOverallPercent}%
             </span>
           </div>
-
-          <button
-            disabled={
-              safeChapIdx >= currentBook.chapters.length - 1 && safePageIdx >= totalPages - 1
-            }
-            onClick={handleNextPage}
-            className="px-3.5 py-1.5 rounded-xl bg-[#0E4D34] hover:bg-[#146C48] text-white text-xs font-extrabold flex items-center gap-1 cursor-pointer disabled:opacity-35 shrink-0 shadow-sm"
-          >
-            <span>{safePageIdx < totalPages - 1 ? 'Next Page' : 'Next Ch'}</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
         </footer>
       )}
     </div>
