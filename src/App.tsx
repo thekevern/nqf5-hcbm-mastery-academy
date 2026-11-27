@@ -25,6 +25,10 @@ import {
   Moon,
   Play,
   Layers,
+  Video,
+  Image as ImageIcon,
+  ExternalLink,
+  Library,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { SA_INSTITUTIONS } from './data/institutions';
@@ -34,6 +38,7 @@ import {
 } from './data/curriculumCatalog';
 import { EXPANDED_228_NQF5_CATALOGUE } from './data/expanded220Curriculum';
 import { getFullCurriculumUnit } from './data/deepUnitEngine';
+import { COMPLETE_19_LIBRARY_BOOKS_VAULT } from './data/complete19BooksVault';
 import {
   InstitutionId,
   TimeTravelMode,
@@ -1057,7 +1062,7 @@ export default function App() {
                   className="sm:col-span-3 py-3.5 px-4 rounded-2xl bg-[#121022] hover:bg-[#252142] border border-[#2C2850] text-[#9A82FF] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <BookOpen className="w-4 h-4" />
-                  <span>ePub Textbooks (10)</span>
+                  <span>ePub Library (19 Books)</span>
                 </button>
 
                 <button
@@ -1081,10 +1086,10 @@ export default function App() {
                     </div>
                     <div>
                       <div className="text-base font-extrabold text-white group-hover:text-[#9A82FF]">
-                        ePub Textbook Library
+                        19-Volume ePub Textbook Library
                       </div>
                       <div className="text-xs text-[#9A96B8]">
-                        10 Complete Volumes • 228 Chapters • Read-Aloud Audio
+                        19 Full Books • 569 Chapters • 407 Figures • 175 Videos
                       </div>
                     </div>
                   </div>
@@ -1789,6 +1794,132 @@ export default function App() {
                       </div>
                     ))}
                   </div>
+
+                  {/* 3.5 Integrated Library eBooks, Textbook Figures & Video Lectures for This Module */}
+                  {(() => {
+                    const moduleLibraryBooks = COMPLETE_19_LIBRARY_BOOKS_VAULT.filter(
+                      (b) =>
+                        b.primaryModuleId === activeModule.moduleId ||
+                        b.relatedModuleIds.includes(activeModule.moduleId)
+                    );
+                    const moduleFigures = moduleLibraryBooks.flatMap((b) =>
+                      b.galleryImages.slice(0, 4).map((img) => ({ ...img, bookTitle: b.title, bookId: b.bookId }))
+                    );
+                    const moduleVideos = moduleLibraryBooks.flatMap((b) =>
+                      b.videoLinks.slice(0, 4).map((v) => ({ ...v, bookTitle: b.title }))
+                    );
+
+                    return (
+                      <div className="bg-[#1C1933] border border-[#2C2850] rounded-2xl p-5 space-y-5 text-[#F2F0FF]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2C2850] pb-3">
+                          <div>
+                            <span className="text-[11px] font-mono uppercase font-bold text-[#6EE7B0]">
+                              LIBRARY EBOOKS, VISUAL FIGURES & VIDEO LECTURES FOR MODULE {activeModule.code}
+                            </span>
+                            <h3 className="text-base font-extrabold text-white mt-0.5">
+                              {moduleLibraryBooks.length} Full Library Books • {moduleFigures.length} Visual Figures • {moduleVideos.length} Video Lectures
+                            </h3>
+                          </div>
+                          <button
+                            onClick={() => handleOpenModuleEpub(activeModule.moduleId)}
+                            className="px-3.5 py-2 rounded-xl bg-[#6D4AFF] hover:bg-[#7E5FFF] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Library className="w-3.5 h-3.5" />
+                            <span>Open All {moduleLibraryBooks.length} Books in ePub Reader →</span>
+                          </button>
+                        </div>
+
+                        {/* Module Books Row */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          {moduleLibraryBooks.map((mb) => (
+                            <div
+                              key={mb.bookId}
+                              onClick={() => handleOpenModuleEpub(activeModule.moduleId)}
+                              className="p-3 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] flex items-start gap-3 cursor-pointer transition"
+                            >
+                              {mb.coverImageUrl && (
+                                <img
+                                  src={mb.coverImageUrl}
+                                  alt={mb.title}
+                                  className="w-12 h-16 object-cover rounded-lg border border-[#2C2850] shrink-0"
+                                />
+                              )}
+                              <div className="min-w-0 space-y-1">
+                                <div className="text-xs font-bold text-white line-clamp-2 leading-snug">
+                                  {mb.title}
+                                </div>
+                                <div className="text-[11px] font-mono text-[#6EE7B0]">
+                                  {mb.totalChapters} Ch • {mb.totalImages} Fig • {mb.videoLinks.length} Videos
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Module Visual Figures */}
+                        {moduleFigures.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="text-xs font-mono font-bold text-[#9A82FF] flex items-center gap-1.5">
+                              <ImageIcon className="w-3.5 h-3.5" />
+                              <span>TEXTBOOK FIGURES & DIAGRAMS FOR {activeModule.code}</span>
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                              {moduleFigures.slice(0, 4).map((fig, fIdx) => (
+                                <div
+                                  key={fIdx}
+                                  onClick={() => handleOpenModuleEpub(activeModule.moduleId)}
+                                  className="rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] overflow-hidden cursor-pointer flex flex-col justify-between"
+                                >
+                                  <img
+                                    src={fig.url}
+                                    alt={fig.caption}
+                                    className="w-full h-32 object-contain bg-white p-1.5"
+                                  />
+                                  <div className="p-2 text-[10px] text-[#F2F0FF] line-clamp-2">
+                                    {fig.caption}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Module Video Lectures */}
+                        {moduleVideos.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="text-xs font-mono font-bold text-[#F5C75B] flex items-center gap-1.5">
+                              <Video className="w-3.5 h-3.5" />
+                              <span>EMBEDDED BOOK VIDEO LECTURES & MULTIMEDIA LINKS</span>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              {moduleVideos.slice(0, 6).map((vid, vIdx) => (
+                                <a
+                                  key={vIdx}
+                                  href={vid.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="p-3 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#F5C75B] flex items-center justify-between gap-2"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-[10px] font-mono text-rose-400 font-bold">
+                                      VIDEO • {vid.bookTitle}
+                                    </div>
+                                    <div className="text-xs font-bold text-white truncate">
+                                      {vid.contextTitle}
+                                    </div>
+                                    <div className="text-[10px] font-mono text-[#9A96B8] truncate">
+                                      {vid.url}
+                                    </div>
+                                  </div>
+                                  <ExternalLink className="w-4 h-4 text-[#9A82FF] shrink-0" />
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Next Step Footer Bar */}
                   <div className="bg-[#1C1933] border border-[#2C2850] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
