@@ -7,32 +7,23 @@ import {
   Search,
   Volume2,
   Square,
-  Sun,
-  Moon,
   BookMarked,
   CheckCircle2,
   GraduationCap,
   Scale,
-  ArrowLeft,
   Video,
   Image as ImageIcon,
   ExternalLink,
   Library,
   PlayCircle,
-  Maximize2,
-  Minimize2,
   Highlighter,
   StickyNote,
-  Columns,
-  AlignJustify,
   Download,
   Upload,
-  Sliders,
   Trash2,
   X,
 } from 'lucide-react';
 import { EXPANDED_228_NQF5_CATALOGUE } from '../data/expanded220Curriculum';
-import { getFullCurriculumUnit } from '../data/deepUnitEngine';
 import { SA_STATUTORY_CANON } from '../data/statutesAndTextbooks';
 import {
   COMPLETE_19_LIBRARY_BOOKS_VAULT,
@@ -42,7 +33,6 @@ import {
 
 type ReaderTheme = 'NIGHT_DARK' | 'AMOLED_BLACK' | 'WARM_SEPIA' | 'DAYLIGHT_WHITE';
 type ReaderFont = 'SERIF' | 'SANS' | 'MONO';
-type ReaderFlowMode = 'PAGINATED_SINGLE' | 'PAGINATED_SPREAD_2COL' | 'CONTINUOUS_SCROLL';
 type HighlightColor = 'YELLOW' | 'EMERALD' | 'VIOLET' | 'ROSE';
 
 interface ReaderHighlightItem {
@@ -53,70 +43,64 @@ interface ReaderHighlightItem {
   snippet: string;
   color: HighlightColor;
   note: string;
-  createdAt: string;
 }
 
-interface ReaderReadingLocation {
-  bookId: string;
-  chapterIdx: number;
-  pageIdx: number;
-}
-
-const STORAGE_KEY_EPUB_HIGHLIGHTS = 'locus_epub_highlights_v4';
-const STORAGE_KEY_EPUB_BOOKMARKS = 'locus_epub_bookmarks_v4';
-const STORAGE_KEY_EPUB_LOCATIONS = 'locus_epub_locations_v4';
+const STORAGE_KEY_EPUB_HIGHLIGHTS = 'locus_epub_highlights_v5';
+const STORAGE_KEY_EPUB_BOOKMARKS = 'locus_epub_bookmarks_v5';
 
 interface EpubTextbookReaderProps {
   initialModuleId?: string;
+  initialBookId?: string;
+  initialChapterIdx?: number;
   onOpenLessonInClassroom: (moduleId: string, unitId: string) => void;
 }
 
 export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   initialModuleId = 'M01',
+  initialBookId,
+  initialChapterIdx,
   onOpenLessonInClassroom,
 }) => {
-  // Default directly to the embedded ePub Book Reader so it opens like an ePub immediately
   const [viewMode, setViewMode] = useState<
-    'EPUB_BOOK_READER' | 'BOOKSHELF_19' | 'MEDIA_GALLERY' | 'SYLLABUS_READER' | 'STATUTES'
+    'EPUB_BOOK_READER' | 'BOOKSHELF_19' | 'MEDIA_GALLERY' | 'STATUTES'
   >('EPUB_BOOK_READER');
 
   const [customUploadedBooks, setCustomUploadedBooks] = useState<ExtractedLibraryBook[]>([]);
   const allAvailableBooks = [...customUploadedBooks, ...COMPLETE_19_LIBRARY_BOOKS_VAULT];
 
   const [moduleFilter, setModuleFilter] = useState<string>('ALL');
-  const [selectedBookId, setSelectedBookId] = useState<string>(
-    COMPLETE_19_LIBRARY_BOOKS_VAULT[0]?.bookId || 'BOOK_01_INTRO_BUSINESS'
-  );
-  const [selectedBookChapIdx, setSelectedBookChapIdx] = useState<number>(0);
-  const [currentPageIdx, setCurrentPageIdx] = useState<number>(0);
-  const [activeVideoEmbedUrl, setActiveVideoEmbedUrl] = useState<string | null>(null);
-  const [zoomedFigure, setZoomedFigure] = useState<{ url: string; caption: string } | null>(null);
+  const [selectedBookId, setSelectedBookId] = useState<string>(() => {
+    if (initialBookId) return initialBookId;
+    const match = COMPLETE_19_LIBRARY_BOOKS_VAULT.find(
+      (b) => b.primaryModuleId === initialModuleId || b.relatedModuleIds.includes(initialModuleId)
+    );
+    return match?.bookId || COMPLETE_19_LIBRARY_BOOKS_VAULT[0].bookId;
+  });
 
-  // Full ePub Reader Controls
-  const [leftDrawerTab, setLeftDrawerTab] = useState<
-    'CLOSED' | 'TOC' | 'BOOKMARKS_NOTES' | 'SEARCH' | 'FIGURES_VIDEOS'
-  >('TOC');
-  const [showAppearancePopover, setShowAppearancePopover] = useState<boolean>(false);
-  const [isFullscreenReader, setIsFullscreenReader] = useState<boolean>(false);
+  // Default to first substantive chapter (skip Preface if Chapter 2 is Chapter 1)
+  const [selectedBookChapIdx, setSelectedBookChapIdx] = useState<number>(() => {
+    if (initialChapterIdx !== undefined) return initialChapterIdx;
+    return 1;
+  });
+
+  const [tocModalOpen, setTocModalOpen] = useState<boolean>(false);
+  const [notesModalOpen, setNotesModalOpen] = useState<boolean>(false);
+  const [searchModalOpen, setSearchModalOpen] = useState<boolean>(false);
   const [readerTheme, setReaderTheme] = useState<ReaderTheme>('NIGHT_DARK');
   const [readerFont, setReaderFont] = useState<ReaderFont>('SERIF');
-  const [fontSizePx, setFontSizePx] = useState<number>(18);
-  const [lineHeight, setLineHeight] = useState<number>(1.75);
-  const [marginSize, setMarginSize] = useState<'COMPACT' | 'NORMAL' | 'WIDE'>('NORMAL');
-  const [flowMode, setFlowMode] = useState<ReaderFlowMode>('PAGINATED_SPREAD_2COL');
+  const [fontSizePx, setFontSizePx] = useState<number>(19);
   const [activeHighlightColor, setActiveHighlightColor] = useState<HighlightColor>('YELLOW');
   const [activeNoteInputPara, setActiveNoteInputPara] = useState<number | null>(null);
   const [noteDraftText, setNoteDraftText] = useState<string>('');
-
-  // Audio Narrator state
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isReadingAloud, setIsReadingAloud] = useState<boolean>(false);
   const [readingParaIdx, setReadingParaIdx] = useState<number | null>(null);
-  const [ttsRate, setTtsRate] = useState<number>(1.05);
+  const [activeVideoEmbedUrl, setActiveVideoEmbedUrl] = useState<string | null>(null);
+  const [zoomedFigure, setZoomedFigure] = useState<{ url: string; caption: string } | null>(null);
 
+  const readerTopRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Persistent Bookmarks, Highlights & Last-Read Locations
   const [bookmarks, setBookmarks] = useState<Record<string, boolean>>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_EPUB_BOOKMARKS);
@@ -135,17 +119,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     }
   });
 
-  const [savedLocations, setSavedLocations] = useState<Record<string, ReaderReadingLocation>>(
-    () => {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_EPUB_LOCATIONS);
-        return raw ? JSON.parse(raw) : {};
-      } catch {
-        return {};
-      }
-    }
-  );
-
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_EPUB_BOOKMARKS, JSON.stringify(bookmarks));
   }, [bookmarks]);
@@ -154,23 +127,30 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     localStorage.setItem(STORAGE_KEY_EPUB_HIGHLIGHTS, JSON.stringify(highlights));
   }, [highlights]);
 
+  // Whenever initialModuleId or initialBookId changes from parent, jump directly to that book & chapter
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_EPUB_LOCATIONS, JSON.stringify(savedLocations));
-  }, [savedLocations]);
-
-  // Select default book matching initialModuleId
-  useEffect(() => {
+    if (initialBookId) {
+      setSelectedBookId(initialBookId);
+      setSelectedBookChapIdx(initialChapterIdx !== undefined ? initialChapterIdx : 0);
+      setViewMode('EPUB_BOOK_READER');
+      return;
+    }
     const matchingBook = allAvailableBooks.find(
       (b) =>
         b.primaryModuleId === initialModuleId || b.relatedModuleIds.includes(initialModuleId)
     );
     if (matchingBook) {
       setSelectedBookId(matchingBook.bookId);
-      const savedLoc = savedLocations[matchingBook.bookId];
-      setSelectedBookChapIdx(savedLoc ? savedLoc.chapterIdx : 0);
-      setCurrentPageIdx(savedLoc ? savedLoc.pageIdx : 0);
+      setSelectedBookChapIdx(
+        initialChapterIdx !== undefined
+          ? initialChapterIdx
+          : matchingBook.chapters.length > 1
+          ? 1
+          : 0
+      );
+      setViewMode('EPUB_BOOK_READER');
     }
-  }, [initialModuleId]);
+  }, [initialModuleId, initialBookId, initialChapterIdx]);
 
   useEffect(() => {
     return () => {
@@ -184,9 +164,10 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     allAvailableBooks.find((b) => b.bookId === selectedBookId) || allAvailableBooks[0];
 
   const safeBookChapIdx = Math.min(
-    selectedBookChapIdx,
+    Math.max(0, selectedBookChapIdx),
     Math.max(0, currentBook.chapters.length - 1)
   );
+
   const activeBookChapter: ExtractedBookChapter =
     currentBook.chapters[safeBookChapIdx] ||
     currentBook.chapters[0] || {
@@ -198,102 +179,62 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       links: [],
     };
 
-  // Build Virtual Pages for Paginated ePub Mode
-  // Single page mode = 3 paragraphs per page; 2-Column Book Spread = 6 paragraphs per spread (3 left page, 3 right page)
-  const parasPerPage = flowMode === 'PAGINATED_SPREAD_2COL' ? 6 : 4;
   const allChapterParas =
     activeBookChapter.contentParagraphs.length > 0
       ? activeBookChapter.contentParagraphs
       : [
-          `${activeBookChapter.title} (${currentBook.title}). Use the chapter figures, sub-sections, and multimedia resources below or turn the page to continue through the volume.`,
+          `This section covers ${activeBookChapter.title} in ${currentBook.title}. Select any chapter from the Chapter Picker above or click Next Chapter below to read the full text.`,
         ];
 
-  const totalPagesInChapter =
-    flowMode === 'CONTINUOUS_SCROLL'
-      ? 1
-      : Math.max(1, Math.ceil(allChapterParas.length / parasPerPage));
-
-  const safePageIdx = Math.min(currentPageIdx, totalPagesInChapter - 1);
-
-  const visiblePageParas: { text: string; globalParaIdx: number }[] =
-    flowMode === 'CONTINUOUS_SCROLL'
-      ? allChapterParas.map((t, idx) => ({ text: t, globalParaIdx: idx }))
-      : allChapterParas
-          .slice(safePageIdx * parasPerPage, (safePageIdx + 1) * parasPerPage)
-          .map((t, idx) => ({
-            text: t,
-            globalParaIdx: safePageIdx * parasPerPage + idx,
-          }));
-
-  // Save reading location automatically
-  useEffect(() => {
-    setSavedLocations((prev) => ({
-      ...prev,
-      [currentBook.bookId]: {
-        bookId: currentBook.bookId,
-        chapterIdx: safeBookChapIdx,
-        pageIdx: safePageIdx,
-      },
-    }));
-  }, [currentBook.bookId, safeBookChapIdx, safePageIdx]);
-
-  // Keyboard ArrowLeft / ArrowRight page turning inside the ePub Reader
-  useEffect(() => {
-    if (viewMode !== 'EPUB_BOOK_READER') return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        handleTurnNextPageOrChapter();
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        handleTurnPrevPageOrChapter();
-      } else if (e.key === 'Escape' && isFullscreenReader) {
-        setIsFullscreenReader(false);
+  const handleSelectChapter = (chapIdx: number) => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setIsReadingAloud(false);
+    setReadingParaIdx(null);
+    setSelectedBookChapIdx(chapIdx);
+    setTocModalOpen(false);
+    setSearchModalOpen(false);
+    // Scroll immediately to the top of the ePub chapter so the user sees the new chapter!
+    setTimeout(() => {
+      if (readerTopRef.current) {
+        readerTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  });
-
-  const handleTurnNextPageOrChapter = () => {
-    if (flowMode !== 'CONTINUOUS_SCROLL' && safePageIdx < totalPagesInChapter - 1) {
-      setCurrentPageIdx(safePageIdx + 1);
-    } else if (safeBookChapIdx < currentBook.chapters.length - 1) {
-      setSelectedBookChapIdx(safeBookChapIdx + 1);
-      setCurrentPageIdx(0);
-    }
+    }, 30);
   };
 
-  const handleTurnPrevPageOrChapter = () => {
-    if (flowMode !== 'CONTINUOUS_SCROLL' && safePageIdx > 0) {
-      setCurrentPageIdx(safePageIdx - 1);
-    } else if (safeBookChapIdx > 0) {
-      const prevChapIdx = safeBookChapIdx - 1;
-      const prevChap = currentBook.chapters[prevChapIdx];
-      const prevTotalPages =
-        flowMode === 'CONTINUOUS_SCROLL'
-          ? 1
-          : Math.max(1, Math.ceil((prevChap?.contentParagraphs.length || 1) / parasPerPage));
-      setSelectedBookChapIdx(prevChapIdx);
-      setCurrentPageIdx(prevTotalPages - 1);
-    }
-  };
-
-  const handleOpenBookInReader = (bookId: string, chapIdx?: number) => {
+  const handleSelectBook = (bookId: string, chapIdx?: number) => {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     setIsReadingAloud(false);
     setReadingParaIdx(null);
     setSelectedBookId(bookId);
-    const savedLoc = savedLocations[bookId];
-    setSelectedBookChapIdx(chapIdx !== undefined ? chapIdx : savedLoc?.chapterIdx || 0);
-    setCurrentPageIdx(chapIdx !== undefined ? 0 : savedLoc?.pageIdx || 0);
-    setActiveVideoEmbedUrl(null);
+    const targetBook = allAvailableBooks.find((b) => b.bookId === bookId) || allAvailableBooks[0];
+    const defaultChap = chapIdx !== undefined ? chapIdx : targetBook.chapters.length > 1 ? 1 : 0;
+    setSelectedBookChapIdx(defaultChap);
     setViewMode('EPUB_BOOK_READER');
+    setTocModalOpen(false);
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 30);
   };
 
-  // Sentence/Paragraph Synchronized Read-Aloud Audio Narrator
+  // Keyboard Left/Right Arrow support for Previous/Next Chapter
+  useEffect(() => {
+    if (viewMode !== 'EPUB_BOOK_READER') return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowRight' && safeBookChapIdx < currentBook.chapters.length - 1) {
+        handleSelectChapter(safeBookChapIdx + 1);
+      } else if (e.key === 'ArrowLeft' && safeBookChapIdx > 0) {
+        handleSelectChapter(safeBookChapIdx - 1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // Read-Aloud Audio Narrator
   const speakParagraphAt = (pIdx: number) => {
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
@@ -303,18 +244,9 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       return;
     }
     setReadingParaIdx(pIdx);
-    // Auto-advance page if reading paragraph is on another virtual page
-    if (flowMode !== 'CONTINUOUS_SCROLL') {
-      const targetPage = Math.floor(pIdx / parasPerPage);
-      if (targetPage !== safePageIdx) {
-        setCurrentPageIdx(targetPage);
-      }
-    }
     const utterance = new SpeechSynthesisUtterance(allChapterParas[pIdx]);
-    utterance.rate = ttsRate;
-    utterance.onend = () => {
-      speakParagraphAt(pIdx + 1);
-    };
+    utterance.rate = 1.05;
+    utterance.onend = () => speakParagraphAt(pIdx + 1);
     utterance.onerror = () => {
       setIsReadingAloud(false);
       setReadingParaIdx(null);
@@ -331,37 +263,35 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       return;
     }
     setIsReadingAloud(true);
-    const startPara =
-      flowMode === 'CONTINUOUS_SCROLL' ? 0 : safePageIdx * parasPerPage;
-    speakParagraphAt(startPara);
+    speakParagraphAt(0);
   };
 
-  // Highlighting & Annotation Engine
-  const handleToggleHighlightParagraph = (globalParaIdx: number, text: string) => {
+  const handleToggleHighlight = (pIdx: number, text: string) => {
     const existing = highlights.find(
       (h) =>
         h.bookId === currentBook.bookId &&
         h.chapterNumber === activeBookChapter.chapterNumber &&
-        h.paragraphIndex === globalParaIdx
+        h.paragraphIndex === pIdx
     );
     if (existing) {
       setHighlights((prev) => prev.filter((h) => h.id !== existing.id));
     } else {
-      const newH: ReaderHighlightItem = {
-        id: `HL_${currentBook.bookId}_${activeBookChapter.chapterNumber}_${globalParaIdx}_${Date.now()}`,
-        bookId: currentBook.bookId,
-        chapterNumber: activeBookChapter.chapterNumber,
-        paragraphIndex: globalParaIdx,
-        snippet: text.slice(0, 220),
-        color: activeHighlightColor,
-        note: '',
-        createdAt: new Date().toLocaleDateString(),
-      };
-      setHighlights((prev) => [newH, ...prev]);
+      setHighlights((prev) => [
+        {
+          id: `HL_${currentBook.bookId}_${activeBookChapter.chapterNumber}_${pIdx}_${Date.now()}`,
+          bookId: currentBook.bookId,
+          chapterNumber: activeBookChapter.chapterNumber,
+          paragraphIndex: pIdx,
+          snippet: text.slice(0, 220),
+          color: activeHighlightColor,
+          note: '',
+        },
+        ...prev,
+      ]);
     }
   };
 
-  const handleSaveParagraphNote = (globalParaIdx: number, text: string) => {
+  const handleSaveNote = (pIdx: number, text: string) => {
     if (!noteDraftText.trim()) {
       setActiveNoteInputPara(null);
       return;
@@ -370,24 +300,25 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       (h) =>
         h.bookId === currentBook.bookId &&
         h.chapterNumber === activeBookChapter.chapterNumber &&
-        h.paragraphIndex === globalParaIdx
+        h.paragraphIndex === pIdx
     );
     if (existing) {
       setHighlights((prev) =>
         prev.map((h) => (h.id === existing.id ? { ...h, note: noteDraftText.trim() } : h))
       );
     } else {
-      const newH: ReaderHighlightItem = {
-        id: `HL_${currentBook.bookId}_${activeBookChapter.chapterNumber}_${globalParaIdx}_${Date.now()}`,
-        bookId: currentBook.bookId,
-        chapterNumber: activeBookChapter.chapterNumber,
-        paragraphIndex: globalParaIdx,
-        snippet: text.slice(0, 220),
-        color: activeHighlightColor,
-        note: noteDraftText.trim(),
-        createdAt: new Date().toLocaleDateString(),
-      };
-      setHighlights((prev) => [newH, ...prev]);
+      setHighlights((prev) => [
+        {
+          id: `HL_${currentBook.bookId}_${activeBookChapter.chapterNumber}_${pIdx}_${Date.now()}`,
+          bookId: currentBook.bookId,
+          chapterNumber: activeBookChapter.chapterNumber,
+          paragraphIndex: pIdx,
+          snippet: text.slice(0, 220),
+          color: activeHighlightColor,
+          note: noteDraftText.trim(),
+        },
+        ...prev,
+      ]);
     }
     setNoteDraftText('');
     setActiveNoteInputPara(null);
@@ -396,27 +327,23 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   const handleExportNotesMarkdown = () => {
     const bookHighlights = highlights.filter((h) => h.bookId === currentBook.bookId);
     const lines = [
-      `# LOCUS ePub Study Notes & Highlights — ${currentBook.title}`,
-      `- Authors: ${currentBook.authors}`,
-      `- Total Highlights & Notes: ${bookHighlights.length}`,
-      '',
+      `# Study Notes & Highlights — ${currentBook.title}`,
       ...bookHighlights.map(
         (h, i) =>
-          `## ${i + 1}. Chapter ${h.chapterNumber} (Paragraph ${h.paragraphIndex + 1}) [${h.color}]\n> "${h.snippet}..."\n${
-            h.note ? `\n**My Study Note:** ${h.note}\n` : ''
-          }`
+          `## ${i + 1}. Chapter ${h.chapterNumber} (¶ ${h.paragraphIndex + 1})\n> "${
+            h.snippet
+          }..."\n${h.note ? `\n**Note:** ${h.note}\n` : ''}`
       ),
     ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const blob = new Blob([lines.join('\n\n')], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${currentBook.bookId}_Study_Notes.md`;
+    a.download = `${currentBook.bookId}_Notes.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
-  // Local .epub / .txt / .html file opener (parses local files in-browser)
   const handleUploadCustomFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -438,9 +365,9 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       bookId: `CUSTOM_${Date.now()}`,
       filename: file.name,
       title: file.name.replace(/\.[^.]+$/, ''),
-      authors: 'Imported Local eBook Volume',
-      publisher: 'Local Device Library',
-      format: file.name.split('.').pop()?.toUpperCase() || 'EPUB',
+      authors: 'Imported Local eBook',
+      publisher: 'Local Device',
+      format: 'EPUB',
       primaryModuleId: 'M01',
       relatedModuleIds: ['M01'],
       coverImageUrl: '',
@@ -466,21 +393,9 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     setCustomUploadedBooks((prev) => [customBook, ...prev]);
     setSelectedBookId(customBook.bookId);
     setSelectedBookChapIdx(0);
-    setCurrentPageIdx(0);
     setViewMode('EPUB_BOOK_READER');
   };
 
-  const filteredBookChapters = currentBook.chapters.filter((ch) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      ch.title.toLowerCase().includes(q) ||
-      ch.subHeadings.some((s) => s.toLowerCase().includes(q)) ||
-      ch.contentParagraphs.some((p) => p.toLowerCase().includes(q))
-    );
-  });
-
-  // Full-book search matches across all chapters
   const fullBookSearchResults = searchQuery.trim()
     ? currentBook.chapters.flatMap((ch, cIdx) =>
         ch.contentParagraphs
@@ -495,7 +410,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     (acc, b) => acc + b.videoLinks.length,
     0
   );
-  const totalLibraryLinks = allAvailableBooks.reduce((acc, b) => acc + b.totalLinks, 0);
 
   const visibleBooks = allAvailableBooks.filter(
     (b) =>
@@ -513,7 +427,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       textSecondary: string;
       border: string;
       accentBg: string;
-      spineShadow: string;
     }
   > = {
     NIGHT_DARK: {
@@ -523,16 +436,14 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       textSecondary: 'text-[#9A96B8]',
       border: 'border-[#2C2850]',
       accentBg: 'bg-[#252142]',
-      spineShadow: 'divide-[#2C2850]',
     },
     AMOLED_BLACK: {
       pageBg: 'bg-black',
-      cardBg: 'bg-[#0C0C12]',
-      textPrimary: 'text-[#F5F5F7]',
+      cardBg: 'bg-[#0E0E14]',
+      textPrimary: 'text-white',
       textSecondary: 'text-[#8E8E93]',
-      border: 'border-[#22222E]',
-      accentBg: 'bg-[#161622]',
-      spineShadow: 'divide-[#22222E]',
+      border: 'border-[#262636]',
+      accentBg: 'bg-[#181824]',
     },
     WARM_SEPIA: {
       pageBg: 'bg-[#F4ECD8]',
@@ -541,7 +452,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       textSecondary: 'text-[#6E5A4F]',
       border: 'border-[#D8CBB3]',
       accentBg: 'bg-[#EFE4CA]',
-      spineShadow: 'divide-[#D8CBB3]',
     },
     DAYLIGHT_WHITE: {
       pageBg: 'bg-[#F6F5F9]',
@@ -550,15 +460,14 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       textSecondary: 'text-[#6A6784]',
       border: 'border-[#E4E1EE]',
       accentBg: 'bg-[#ECEAF3]',
-      spineShadow: 'divide-[#E4E1EE]',
     },
   };
 
   const highlightColorStyles: Record<HighlightColor, string> = {
-    YELLOW: 'bg-amber-400/25 border-l-4 border-amber-400',
-    EMERALD: 'bg-emerald-400/25 border-l-4 border-emerald-400',
-    VIOLET: 'bg-[#6D4AFF]/25 border-l-4 border-[#9A82FF]',
-    ROSE: 'bg-rose-500/25 border-l-4 border-rose-400',
+    YELLOW: 'bg-amber-400/20 border-l-4 border-amber-400',
+    EMERALD: 'bg-emerald-400/20 border-l-4 border-emerald-400',
+    VIOLET: 'bg-[#6D4AFF]/20 border-l-4 border-[#9A82FF]',
+    ROSE: 'bg-rose-500/20 border-l-4 border-rose-400',
   };
 
   const currentTheme = themeStyles[readerTheme];
@@ -569,144 +478,20 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       ? 'font-mono'
       : 'font-sans';
 
-  const marginPaddingClass =
-    marginSize === 'COMPACT'
-      ? 'px-3 sm:px-5 py-4'
-      : marginSize === 'WIDE'
-      ? 'px-6 sm:px-14 lg:px-20 py-8'
-      : 'px-4 sm:px-8 lg:px-12 py-6';
-
-  const currentBookmarkKey = `${currentBook.bookId}_${activeBookChapter.chapterNumber}_P${safePageIdx}`;
-  const isCurrentPageBookmarked = Boolean(bookmarks[currentBookmarkKey]);
-
-  const currentBookPercentage = Math.min(
-    100,
-    Math.round(
-      ((safeBookChapIdx + (safePageIdx + 1) / totalPagesInChapter) /
-        Math.max(1, currentBook.chapters.length)) *
-        100
-    )
-  );
-
-  // Split visiblePageParas into Left Page and Right Page when in 2-Column Spread Mode
-  const leftSpreadParas =
-    flowMode === 'PAGINATED_SPREAD_2COL'
-      ? visiblePageParas.slice(0, 3)
-      : visiblePageParas;
-  const rightSpreadParas =
-    flowMode === 'PAGINATED_SPREAD_2COL' ? visiblePageParas.slice(3, 6) : [];
-
-  const renderParagraphBlock = (item: { text: string; globalParaIdx: number }) => {
-    const hl = highlights.find(
-      (h) =>
-        h.bookId === currentBook.bookId &&
-        h.chapterNumber === activeBookChapter.chapterNumber &&
-        h.paragraphIndex === item.globalParaIdx
-    );
-    const isBeingSpoken = isReadingAloud && readingParaIdx === item.globalParaIdx;
-
-    return (
-      <div
-        key={item.globalParaIdx}
-        className={`group relative rounded-xl p-3 transition ${
-          isBeingSpoken
-            ? 'ring-2 ring-[#6EE7B0] bg-[#6EE7B0]/15'
-            : hl
-            ? highlightColorStyles[hl.color]
-            : 'hover:bg-current/5'
-        }`}
-      >
-        <div className="flex items-start justify-between gap-2 mb-1">
-          <span className="text-[10px] font-mono opacity-45">
-            ¶ {item.globalParaIdx + 1}
-          </span>
-          {/* Inline ePub Highlight, Note & Read-From-Here Toolbar */}
-          <div className="opacity-80 group-hover:opacity-100 flex items-center gap-1 font-sans">
-            <button
-              onClick={() => handleToggleHighlightParagraph(item.globalParaIdx, item.text)}
-              className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 border ${currentTheme.border} cursor-pointer`}
-              title="Highlight Paragraph"
-            >
-              <Highlighter className="w-3 h-3 text-amber-400" />
-              <span>{hl ? 'Highlighted ✓' : 'Highlight'}</span>
-            </button>
-            <button
-              onClick={() => {
-                setActiveNoteInputPara(
-                  activeNoteInputPara === item.globalParaIdx ? null : item.globalParaIdx
-                );
-                setNoteDraftText(hl?.note || '');
-              }}
-              className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 border ${currentTheme.border} cursor-pointer`}
-              title="Add Margin Note"
-            >
-              <StickyNote className="w-3 h-3 text-[#9A82FF]" />
-              <span>{hl?.note ? 'Edit Note' : 'Note'}</span>
-            </button>
-            <button
-              onClick={() => {
-                setIsReadingAloud(true);
-                speakParagraphAt(item.globalParaIdx);
-              }}
-              className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 border ${currentTheme.border} cursor-pointer`}
-              title="Read Aloud from this Paragraph"
-            >
-              <Volume2 className="w-3 h-3 text-[#6EE7B0]" />
-            </button>
-          </div>
-        </div>
-
-        <p
-          className="leading-relaxed text-justify"
-          style={{ fontSize: `${fontSizePx}px`, lineHeight }}
-        >
-          {item.text}
-        </p>
-
-        {hl?.note && (
-          <div className="mt-2 p-2.5 rounded-lg bg-[#6D4AFF]/15 border border-[#9A82FF]/40 text-xs font-sans">
-            <strong className="text-[#9A82FF]">Study Note:</strong> {hl.note}
-          </div>
-        )}
-
-        {activeNoteInputPara === item.globalParaIdx && (
-          <div className="mt-2 p-3 rounded-xl bg-[#121022] border border-[#9A82FF] space-y-2 font-sans text-white">
-            <textarea
-              rows={2}
-              value={noteDraftText}
-              onChange={(e) => setNoteDraftText(e.target.value)}
-              placeholder="Write your ePub margin note for this paragraph..."
-              className="w-full bg-[#1C1933] border border-[#2C2850] rounded-lg p-2 text-xs text-white focus:outline-none"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setActiveNoteInputPara(null)}
-                className="px-2.5 py-1 rounded bg-[#2B2840] text-xs cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => handleSaveParagraphNote(item.globalParaIdx, item.text)}
-                className="px-3 py-1 rounded bg-[#6D4AFF] text-white text-xs font-bold cursor-pointer"
-              >
-                Save Note
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  };
+  const currentBookmarkKey = `${currentBook.bookId}_CH_${safeBookChapIdx}`;
+  const isChapterBookmarked = Boolean(bookmarks[currentBookmarkKey]);
 
   return (
-    <div
-      className={`${
-        isFullscreenReader
-          ? 'fixed inset-0 z-50 overflow-y-auto p-2 sm:p-4 bg-[#121022]'
-          : 'space-y-4'
-      }`}
-    >
-      {/* Zoomed Lightbox Modal for Any Textbook Figure/Diagram */}
+    <div ref={readerTopRef} className="space-y-4">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".epub,.html,.xhtml,.txt,.md"
+        onChange={handleUploadCustomFile}
+        className="hidden"
+      />
+
+      {/* Figure Zoom Lightbox */}
       {zoomedFigure && (
         <div
           onClick={() => setZoomedFigure(null)}
@@ -720,7 +505,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               <span className="text-xs font-bold text-white">{zoomedFigure.caption}</span>
               <button
                 onClick={() => setZoomedFigure(null)}
-                className="p-1.5 rounded-lg bg-[#121022] text-white cursor-pointer"
+                className="p-2 rounded-xl bg-[#121022] text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -728,67 +513,238 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             <img
               src={zoomedFigure.url}
               alt={zoomedFigure.caption}
-              className="w-full max-h-[75vh] object-contain bg-white rounded-xl p-2"
+              className="w-full max-h-[78vh] object-contain bg-white rounded-xl p-2"
             />
           </div>
         </div>
       )}
 
-      {/* Hidden File Input for Local .epub / .html / .txt Import */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".epub,.html,.xhtml,.txt,.md"
-        onChange={handleUploadCustomFile}
-        className="hidden"
-      />
+      {/* FULL-SCREEN SCROLLABLE TABLE OF CONTENTS MODAL (SO YOU CAN ALWAYS PICK ANY CHAPTER EASILY) */}
+      {tocModalOpen && (
+        <div
+          onClick={() => setTocModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#1C1933] border border-[#2C2850] rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl text-[#F2F0FF]"
+          >
+            <div className="p-5 border-b border-[#2C2850] flex items-center justify-between gap-3 shrink-0">
+              <div>
+                <div className="text-xs font-mono font-bold uppercase text-[#9A82FF]">
+                  SELECT CHAPTER TO OPEN ({currentBook.chapters.length} CHAPTERS)
+                </div>
+                <h3 className="text-lg font-extrabold text-white mt-0.5">{currentBook.title}</h3>
+              </div>
+              <button
+                onClick={() => setTocModalOpen(false)}
+                className="p-2 rounded-xl bg-[#121022] border border-[#2C2850] text-white hover:border-[#9A82FF] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-      {/* Top Mode & Library Switcher Bar */}
+            <div className="p-4 overflow-y-auto space-y-2 flex-1">
+              {currentBook.chapters.map((ch, idx) => {
+                const isSelected = idx === safeBookChapIdx;
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => handleSelectChapter(idx)}
+                    className={`w-full text-left p-4 rounded-2xl border transition flex items-center justify-between gap-3 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#6D4AFF] text-white border-[#9A82FF] font-extrabold shadow-lg'
+                        : 'bg-[#121022] border-[#2C2850] text-[#F2F0FF] hover:border-[#9A82FF]'
+                    }`}
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="text-xs font-mono opacity-85">
+                        Chapter {ch.chapterNumber} • {ch.contentParagraphs.length} Paragraphs •{' '}
+                        {ch.images.length} Figures
+                      </div>
+                      <div className="text-sm sm:text-base font-bold leading-snug">{ch.title}</div>
+                    </div>
+                    <span className="px-3 py-1.5 rounded-xl bg-black/25 text-xs font-bold shrink-0">
+                      {isSelected ? 'Reading Now' : 'Open →'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FULL-BOOK SEARCH MODAL */}
+      {searchModalOpen && (
+        <div
+          onClick={() => setSearchModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#1C1933] border border-[#2C2850] rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl text-[#F2F0FF]"
+          >
+            <div className="p-5 border-b border-[#2C2850] flex items-center justify-between gap-3 shrink-0">
+              <h3 className="text-base font-extrabold text-white">
+                Search Inside {currentBook.title}
+              </h3>
+              <button
+                onClick={() => setSearchModalOpen(false)}
+                className="p-2 rounded-xl bg-[#121022] text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4 border-b border-[#2C2850] shrink-0">
+              <input
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Type any word, concept, or formula..."
+                className="w-full bg-[#121022] border border-[#2C2850] rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#9A82FF]"
+              />
+            </div>
+            <div className="p-4 overflow-y-auto space-y-2 flex-1">
+              {fullBookSearchResults.length === 0 ? (
+                <p className="text-xs text-[#9A96B8]">
+                  {searchQuery.trim()
+                    ? 'No matching paragraphs found.'
+                    : 'Enter a search term above to search all chapters.'}
+                </p>
+              ) : (
+                fullBookSearchResults.slice(0, 50).map((res, i) => (
+                  <button
+                    key={i}
+                    onClick={() => handleSelectChapter(res.cIdx)}
+                    className="w-full text-left p-3.5 rounded-2xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] space-y-1 cursor-pointer"
+                  >
+                    <div className="text-xs font-mono font-bold text-[#9A82FF]">
+                      Chapter {res.chNum}: {res.chTitle} (Paragraph {res.pIdx + 1})
+                    </div>
+                    <p className="text-xs text-[#F2F0FF] line-clamp-3">{res.p}</p>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* HIGHLIGHTS & STUDY NOTES MODAL */}
+      {notesModalOpen && (
+        <div
+          onClick={() => setNotesModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#1C1933] border border-[#2C2850] rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl text-[#F2F0FF]"
+          >
+            <div className="p-5 border-b border-[#2C2850] flex items-center justify-between gap-3 shrink-0">
+              <h3 className="text-base font-extrabold text-white">
+                Saved Highlights & Notes ({highlights.filter((h) => h.bookId === currentBook.bookId).length})
+              </h3>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleExportNotesMarkdown}
+                  className="px-3 py-1.5 rounded-xl bg-[#6D4AFF] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export .MD</span>
+                </button>
+                <button
+                  onClick={() => setNotesModalOpen(false)}
+                  className="p-2 rounded-xl bg-[#121022] text-white cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+            <div className="p-4 overflow-y-auto space-y-2.5 flex-1">
+              {highlights.filter((h) => h.bookId === currentBook.bookId).length === 0 ? (
+                <p className="text-xs text-[#9A96B8]">
+                  No highlights or notes saved in this volume yet. Click "Highlight" or "Add Note" on
+                  any paragraph while reading.
+                </p>
+              ) : (
+                highlights
+                  .filter((h) => h.bookId === currentBook.bookId)
+                  .map((h) => (
+                    <div
+                      key={h.id}
+                      className="p-4 rounded-2xl bg-[#121022] border border-[#2C2850] space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-mono font-bold text-[#9A82FF]">
+                          Chapter {h.chapterNumber} • Paragraph {h.paragraphIndex + 1}
+                        </span>
+                        <button
+                          onClick={() =>
+                            setHighlights((prev) => prev.filter((item) => item.id !== h.id))
+                          }
+                          className="text-rose-400 hover:text-rose-300 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <p className="text-xs italic text-[#F2F0FF]">"{h.snippet}..."</p>
+                      {h.note && (
+                        <div className="p-2.5 rounded-xl bg-[#1C1933] border border-[#9A82FF]/40 text-xs text-[#6EE7B0]">
+                          <strong>Note:</strong> {h.note}
+                        </div>
+                      )}
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TOP MODE SWITCHER BAR (Clean, Simple, Uncluttered) */}
       <div className="bg-[#1C1933] border border-[#2C2850] rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setViewMode('EPUB_BOOK_READER')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition cursor-pointer ${
               viewMode === 'EPUB_BOOK_READER'
                 ? 'bg-[#6D4AFF] text-white shadow'
                 : 'bg-[#121022] text-[#F2F0FF] border border-[#2C2850] hover:border-[#9A82FF]'
             }`}
           >
             <BookOpen className="w-4 h-4" />
-            <span>Embedded ePub Reader</span>
+            <span>ePub Book Reader</span>
           </button>
 
           <button
             onClick={() => setViewMode('BOOKSHELF_19')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition cursor-pointer ${
               viewMode === 'BOOKSHELF_19'
                 ? 'bg-[#6D4AFF] text-white shadow'
                 : 'bg-[#121022] text-[#F2F0FF] border border-[#2C2850] hover:border-[#9A82FF]'
             }`}
           >
             <Library className="w-4 h-4" />
-            <span>
-              All {allAvailableBooks.length} Books ({totalLibraryChapters} Ch)
-            </span>
+            <span>All 19 Books ({totalLibraryChapters} Chapters)</span>
           </button>
 
           <button
             onClick={() => setViewMode('MEDIA_GALLERY')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition cursor-pointer ${
               viewMode === 'MEDIA_GALLERY'
                 ? 'bg-[#6D4AFF] text-white shadow'
                 : 'bg-[#121022] text-[#F2F0FF] border border-[#2C2850] hover:border-[#9A82FF]'
             }`}
           >
             <Video className="w-4 h-4 text-[#6EE7B0]" />
-            <span>
-              Videos & Figures ({totalLibraryVideos} Videos • {totalLibraryImages} Fig)
-            </span>
+            <span>Videos ({totalLibraryVideos}) & Figures ({totalLibraryImages})</span>
           </button>
 
           <button
             onClick={() => setViewMode('STATUTES')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition cursor-pointer ${
               viewMode === 'STATUTES'
                 ? 'bg-[#6D4AFF] text-white shadow'
                 : 'bg-[#121022] text-[#F2F0FF] border border-[#2C2850] hover:border-[#9A82FF]'
@@ -797,640 +753,218 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             <Scale className="w-4 h-4" />
             <span>SA Statutes (15 Acts)</span>
           </button>
-
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="px-3 py-2 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#6EE7B0] text-xs font-bold text-[#6EE7B0] flex items-center gap-1.5 cursor-pointer"
-            title="Import a local eBook file from your device"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Open Local eBook</span>
-          </button>
         </div>
 
-        {/* Active Volume Quick-Switcher */}
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end min-w-0">
-          <select
-            value={selectedBookId}
-            onChange={(e) => handleOpenBookInReader(e.target.value, 0)}
-            aria-label="Select Library eBook"
-            className="bg-[#121022] border border-[#2C2850] rounded-xl px-3 py-2 text-xs font-bold text-[#F2F0FF] focus:outline-none focus:border-[#9A82FF] w-full sm:w-72 truncate"
-          >
-            {allAvailableBooks.map((b, idx) => (
-              <option key={b.bookId} value={b.bookId}>
-                Vol {idx + 1} ({b.primaryModuleId}): {b.title} ({b.totalChapters} Ch)
-              </option>
-            ))}
-          </select>
-        </div>
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          className="px-3.5 py-2.5 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#6EE7B0] text-xs font-bold text-[#6EE7B0] flex items-center gap-1.5 cursor-pointer"
+        >
+          <Upload className="w-4 h-4" />
+          <span>Open Local .ePub</span>
+        </button>
       </div>
 
       {/* =====================================================================
-          EMBEDDED FULL-FEATURED EPUB E-BOOK READER ('EPUB_BOOK_READER')
+          VIEW 1: CLEAN, DIRECT, FULL-SCROLL EPUB READER (ZERO TRAPPED MENUS!)
          ===================================================================== */}
       {viewMode === 'EPUB_BOOK_READER' && (
         <div
-          className={`${currentTheme.pageBg} ${currentTheme.textPrimary} border ${currentTheme.border} rounded-3xl overflow-hidden shadow-2xl flex flex-col`}
+          className={`${currentTheme.pageBg} ${currentTheme.textPrimary} border ${currentTheme.border} rounded-3xl overflow-hidden shadow-2xl`}
         >
-          {/* 1. EPUB HARDWARE CHROME BAR (TOC, Search, Bookmarks/Notes, Flow Mode, Appearance Aa, Audio, Fullscreen) */}
-          <div className="bg-[#1C1933] border-b border-[#2C2850] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[#F2F0FF]">
-            {/* Left Drawer Toggles */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                onClick={() =>
-                  setLeftDrawerTab((t) => (t === 'TOC' ? 'CLOSED' : 'TOC'))
-                }
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer ${
-                  leftDrawerTab === 'TOC'
-                    ? 'bg-[#6D4AFF] text-white border-[#9A82FF]'
-                    : 'bg-[#121022] text-[#F2F0FF] border-[#2C2850] hover:border-[#9A82FF]'
-                }`}
-              >
-                <List className="w-3.5 h-3.5" />
-                <span>TOC ({currentBook.chapters.length})</span>
-              </button>
+          {/* BAR 1: BOOK SELECTOR + DIRECT CHAPTER DROPDOWN + PREV/NEXT CHAPTER BUTTONS */}
+          <div className="bg-[#1C1933] border-b border-[#2C2850] p-4 space-y-3 text-[#F2F0FF]">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+              {/* 1. Select Book Dropdown */}
+              <div className="lg:col-span-5">
+                <label className="block text-[10px] font-mono uppercase text-[#9A82FF] font-bold mb-1">
+                  1. Active Textbook Volume (19 Books)
+                </label>
+                <select
+                  value={selectedBookId}
+                  onChange={(e) => handleSelectBook(e.target.value)}
+                  aria-label="Select Active Textbook"
+                  className="w-full bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-[#9A82FF] cursor-pointer"
+                >
+                  {allAvailableBooks.map((b, idx) => (
+                    <option key={b.bookId} value={b.bookId}>
+                      Book {idx + 1} ({b.primaryModuleId}): {b.title} ({b.chapters.length} Chapters)
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-              <button
-                onClick={() =>
-                  setLeftDrawerTab((t) => (t === 'SEARCH' ? 'CLOSED' : 'SEARCH'))
-                }
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer ${
-                  leftDrawerTab === 'SEARCH'
-                    ? 'bg-[#6D4AFF] text-white border-[#9A82FF]'
-                    : 'bg-[#121022] text-[#F2F0FF] border-[#2C2850] hover:border-[#9A82FF]'
-                }`}
-              >
-                <Search className="w-3.5 h-3.5" />
-                <span>Search Book</span>
-              </button>
+              {/* 2. Select Chapter Dropdown (Instant 1-Click Jump to Any Chapter!) */}
+              <div className="lg:col-span-5">
+                <label className="block text-[10px] font-mono uppercase text-[#6EE7B0] font-bold mb-1">
+                  2. Active Chapter (Tap to Jump Directly to Any Chapter)
+                </label>
+                <select
+                  value={safeBookChapIdx}
+                  onChange={(e) => handleSelectChapter(Number(e.target.value))}
+                  aria-label="Select Active Chapter"
+                  className="w-full bg-[#121022] border border-[#6D4AFF] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-[#6EE7B0] cursor-pointer"
+                >
+                  {currentBook.chapters.map((ch, cIdx) => (
+                    <option key={cIdx} value={cIdx}>
+                      Ch {ch.chapterNumber}: {ch.title} ({ch.contentParagraphs.length} ¶)
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-              <button
-                onClick={() =>
-                  setLeftDrawerTab((t) =>
-                    t === 'BOOKMARKS_NOTES' ? 'CLOSED' : 'BOOKMARKS_NOTES'
-                  )
-                }
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer ${
-                  leftDrawerTab === 'BOOKMARKS_NOTES'
-                    ? 'bg-[#6D4AFF] text-white border-[#9A82FF]'
-                    : 'bg-[#121022] text-[#F2F0FF] border-[#2C2850] hover:border-[#9A82FF]'
-                }`}
-              >
-                <Highlighter className="w-3.5 h-3.5 text-amber-400" />
-                <span>
-                  Notes & Highlights (
-                  {highlights.filter((h) => h.bookId === currentBook.bookId).length})
+              {/* 3. Full TOC Modal Button */}
+              <div className="lg:col-span-2 flex flex-col justify-end">
+                <span className="hidden lg:block text-[10px] font-mono uppercase text-transparent mb-1">
+                  TOC
                 </span>
-              </button>
-
-              <button
-                onClick={() =>
-                  setLeftDrawerTab((t) =>
-                    t === 'FIGURES_VIDEOS' ? 'CLOSED' : 'FIGURES_VIDEOS'
-                  )
-                }
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer ${
-                  leftDrawerTab === 'FIGURES_VIDEOS'
-                    ? 'bg-[#6D4AFF] text-white border-[#9A82FF]'
-                    : 'bg-[#121022] text-[#F2F0FF] border-[#2C2850] hover:border-[#9A82FF]'
-                }`}
-              >
-                <ImageIcon className="w-3.5 h-3.5 text-[#6EE7B0]" />
-                <span>
-                  Figures ({currentBook.totalImages}) & Videos ({currentBook.videoLinks.length})
-                </span>
-              </button>
+                <button
+                  onClick={() => setTocModalOpen(true)}
+                  className="w-full py-2.5 px-3.5 rounded-xl bg-[#6D4AFF] hover:bg-[#7E5FFF] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow"
+                >
+                  <List className="w-4 h-4" />
+                  <span>All Chapters</span>
+                </button>
+              </div>
             </div>
 
-            {/* Right ePub Controls: Flow Mode (1-Page / 2-Page Spread / Scroll), Read-Aloud, Aa Appearance, Bookmark, Fullscreen */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {/* Layout Mode: 1-Page | 2-Page Book Spread | Scroll */}
-              <div className="hidden xl:flex items-center bg-[#121022] border border-[#2C2850] rounded-xl p-1 gap-1">
+            {/* BAR 2: READER TOOLS (Prev/Next Chapter, Audio Narrator, Theme, Font Size, Search, Notes) */}
+            <div className="pt-2 border-t border-[#2C2850] flex flex-wrap items-center justify-between gap-2">
+              {/* Prev / Next Chapter Buttons right at the top */}
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={() => {
-                    setFlowMode('PAGINATED_SINGLE');
-                    setCurrentPageIdx(0);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
-                    flowMode === 'PAGINATED_SINGLE'
-                      ? 'bg-[#6D4AFF] text-white'
-                      : 'text-[#9A96B8] hover:text-white'
-                  }`}
-                  title="Single Paginated Page"
+                  disabled={safeBookChapIdx <= 0}
+                  onClick={() => handleSelectChapter(Math.max(0, safeBookChapIdx - 1))}
+                  className="px-3.5 py-2 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                 >
-                  <BookOpen className="w-3 h-3" />
-                  <span>1-Page</span>
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>Prev Chapter</span>
                 </button>
+
+                <span className="px-3 py-1.5 rounded-xl bg-[#121022] border border-[#2C2850] text-xs font-mono font-bold text-[#9A82FF]">
+                  Ch {safeBookChapIdx + 1} / {currentBook.chapters.length}
+                </span>
+
                 <button
-                  onClick={() => {
-                    setFlowMode('PAGINATED_SPREAD_2COL');
-                    setCurrentPageIdx(0);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
-                    flowMode === 'PAGINATED_SPREAD_2COL'
-                      ? 'bg-[#6D4AFF] text-white'
-                      : 'text-[#9A96B8] hover:text-white'
-                  }`}
-                  title="2-Column Open Book Spread"
+                  disabled={safeBookChapIdx >= currentBook.chapters.length - 1}
+                  onClick={() =>
+                    handleSelectChapter(
+                      Math.min(currentBook.chapters.length - 1, safeBookChapIdx + 1)
+                    )
+                  }
+                  className="px-3.5 py-2 rounded-xl bg-[#6D4AFF] hover:bg-[#7E5FFF] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                 >
-                  <Columns className="w-3 h-3" />
-                  <span>2-Page Spread</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setFlowMode('CONTINUOUS_SCROLL');
-                    setCurrentPageIdx(0);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
-                    flowMode === 'CONTINUOUS_SCROLL'
-                      ? 'bg-[#6D4AFF] text-white'
-                      : 'text-[#9A96B8] hover:text-white'
-                  }`}
-                  title="Continuous Chapter Scroll"
-                >
-                  <AlignJustify className="w-3 h-3" />
-                  <span>Scroll</span>
+                  <span>Next Chapter</span>
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* Read-Aloud Audio Narrator */}
-              <button
-                onClick={handleToggleReadAloud}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer ${
-                  isReadingAloud
-                    ? 'bg-rose-600 text-white border-rose-400'
-                    : 'bg-[#121022] text-[#6EE7B0] border-[#2C2850] hover:border-[#6EE7B0]'
-                }`}
-              >
-                {isReadingAloud ? (
-                  <>
-                    <Square className="w-3.5 h-3.5" />
-                    <span>Stop Audio</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>Read Aloud</span>
-                  </>
-                )}
-              </button>
-
-              {/* Bookmark Current Page Ribbon */}
-              <button
-                onClick={() =>
-                  setBookmarks((prev) => ({
-                    ...prev,
-                    [currentBookmarkKey]: !prev[currentBookmarkKey],
-                  }))
-                }
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 border cursor-pointer ${
-                  isCurrentPageBookmarked
-                    ? 'bg-amber-500 text-[#121022] border-amber-300'
-                    : 'bg-[#121022] text-[#F2F0FF] border-[#2C2850] hover:border-amber-400'
-                }`}
-                title="Bookmark This Page"
-              >
-                <BookMarked className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">
-                  {isCurrentPageBookmarked ? 'Bookmarked' : 'Bookmark'}
-                </span>
-              </button>
-
-              {/* Appearance & Typography Popover Button (`Aa`) */}
-              <button
-                onClick={() => setShowAppearancePopover((prev) => !prev)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 border cursor-pointer ${
-                  showAppearancePopover
-                    ? 'bg-[#6D4AFF] text-white border-[#9A82FF]'
-                    : 'bg-[#121022] text-[#F2F0FF] border-[#2C2850] hover:border-[#9A82FF]'
-                }`}
-                title="Typography, Theme, Line Spacing & Margins"
-              >
-                <Sliders className="w-3.5 h-3.5" />
-                <span>Aa</span>
-              </button>
-
-              {/* Fullscreen Reader Mode */}
-              <button
-                onClick={() => setIsFullscreenReader((prev) => !prev)}
-                className="p-1.5 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] text-white cursor-pointer"
-                title={isFullscreenReader ? 'Exit Fullscreen Reader' : 'Fullscreen ePub Reader'}
-              >
-                {isFullscreenReader ? (
-                  <Minimize2 className="w-4 h-4" />
-                ) : (
-                  <Maximize2 className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* 2. COLLAPSIBLE `Aa` APPEARANCE & TYPOGRAPHY SETTINGS BAR */}
-          {showAppearancePopover && (
-            <div className="bg-[#161329] border-b border-[#2C2850] px-4 py-3 flex flex-wrap items-center justify-between gap-4 text-xs text-[#F2F0FF]">
-              {/* Theme Picker */}
+              {/* Audio, Search, Notes, Theme & Font Size */}
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-mono text-[#9A96B8]">Theme:</span>
-                {(
-                  [
-                    { id: 'NIGHT_DARK', label: 'Night' },
-                    { id: 'AMOLED_BLACK', label: 'OLED Black' },
-                    { id: 'WARM_SEPIA', label: 'Sepia' },
-                    { id: 'DAYLIGHT_WHITE', label: 'Daylight' },
-                  ] as { id: ReaderTheme; label: string }[]
-                ).map((th) => (
-                  <button
-                    key={th.id}
-                    onClick={() => setReaderTheme(th.id)}
-                    className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer ${
-                      readerTheme === th.id
-                        ? 'bg-[#6D4AFF] text-white border-[#9A82FF]'
-                        : 'bg-[#121022] text-[#9A96B8] border-[#2C2850]'
-                    }`}
-                  >
-                    {th.label}
-                  </button>
-                ))}
-              </div>
+                <button
+                  onClick={handleToggleReadAloud}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer ${
+                    isReadingAloud
+                      ? 'bg-rose-600 text-white border-rose-400'
+                      : 'bg-[#121022] text-[#6EE7B0] border-[#2C2850] hover:border-[#6EE7B0]'
+                  }`}
+                >
+                  {isReadingAloud ? (
+                    <>
+                      <Square className="w-3.5 h-3.5" />
+                      <span>Stop Audio</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Read Chapter Aloud</span>
+                    </>
+                  )}
+                </button>
 
-              {/* Font Family & Size */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center bg-[#121022] border border-[#2C2850] rounded-lg p-0.5 gap-1">
-                  {(['SERIF', 'SANS', 'MONO'] as ReaderFont[]).map((f) => (
+                <button
+                  onClick={() => setSearchModalOpen(true)}
+                  className="px-3 py-2 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Search className="w-3.5 h-3.5 text-[#9A82FF]" />
+                  <span>Search</span>
+                </button>
+
+                <button
+                  onClick={() => setNotesModalOpen(true)}
+                  className="px-3 py-2 rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Highlighter className="w-3.5 h-3.5 text-amber-400" />
+                  <span>
+                    Notes ({highlights.filter((h) => h.bookId === currentBook.bookId).length})
+                  </span>
+                </button>
+
+                {/* Theme Switcher */}
+                <div className="flex items-center bg-[#121022] border border-[#2C2850] rounded-xl p-1 gap-1">
+                  {(
+                    [
+                      { id: 'NIGHT_DARK', label: 'Night' },
+                      { id: 'WARM_SEPIA', label: 'Sepia' },
+                      { id: 'DAYLIGHT_WHITE', label: 'Daylight' },
+                    ] as { id: ReaderTheme; label: string }[]
+                  ).map((th) => (
                     <button
-                      key={f}
-                      onClick={() => setReaderFont(f)}
-                      className={`px-2 py-1 rounded text-[11px] font-bold cursor-pointer ${
-                        readerFont === f ? 'bg-[#6D4AFF] text-white' : 'text-[#9A96B8]'
+                      key={th.id}
+                      onClick={() => setReaderTheme(th.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                        readerTheme === th.id
+                          ? 'bg-[#6D4AFF] text-white'
+                          : 'text-[#9A96B8] hover:text-white'
                       }`}
                     >
-                      {f}
+                      {th.label}
                     </button>
                   ))}
                 </div>
 
-                <div className="flex items-center bg-[#121022] border border-[#2C2850] rounded-lg p-0.5 gap-1">
+                {/* Font Size A- / A+ */}
+                <div className="flex items-center bg-[#121022] border border-[#2C2850] rounded-xl p-1 gap-1">
                   <button
-                    onClick={() => setFontSizePx((s) => Math.max(13, s - 1))}
-                    className="px-2 py-1 font-bold text-[#9A96B8] hover:text-white cursor-pointer"
+                    onClick={() => setFontSizePx((s) => Math.max(14, s - 1))}
+                    className="px-2 py-1 text-xs font-bold text-[#9A96B8] hover:text-white cursor-pointer"
                   >
                     A-
                   </button>
-                  <span className="font-mono text-[11px] px-1">{fontSizePx}px</span>
+                  <span className="text-[11px] font-mono px-1">{fontSizePx}px</span>
                   <button
                     onClick={() => setFontSizePx((s) => Math.min(26, s + 1))}
-                    className="px-2 py-1 font-bold text-[#9A96B8] hover:text-white cursor-pointer"
+                    className="px-2 py-1 text-xs font-bold text-[#9A96B8] hover:text-white cursor-pointer"
                   >
                     A+
                   </button>
                 </div>
-
-                {/* Line Spacing */}
-                <div className="flex items-center bg-[#121022] border border-[#2C2850] rounded-lg p-0.5 gap-1">
-                  <span className="text-[10px] font-mono text-[#9A96B8] px-1.5">Spacing:</span>
-                  {[1.45, 1.75, 2.05].map((lh) => (
-                    <button
-                      key={lh}
-                      onClick={() => setLineHeight(lh)}
-                      className={`px-2 py-0.5 rounded text-[11px] font-mono cursor-pointer ${
-                        lineHeight === lh ? 'bg-[#6D4AFF] text-white' : 'text-[#9A96B8]'
-                      }`}
-                    >
-                      {lh}x
-                    </button>
-                  ))}
-                </div>
-
-                {/* Flow Mode on Mobile/Tablet */}
-                <div className="flex items-center bg-[#121022] border border-[#2C2850] rounded-lg p-0.5 gap-1">
-                  <button
-                    onClick={() => {
-                      setFlowMode('PAGINATED_SINGLE');
-                      setCurrentPageIdx(0);
-                    }}
-                    className={`px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer ${
-                      flowMode === 'PAGINATED_SINGLE'
-                        ? 'bg-[#6D4AFF] text-white'
-                        : 'text-[#9A96B8]'
-                    }`}
-                  >
-                    1-Page
-                  </button>
-                  <button
-                    onClick={() => {
-                      setFlowMode('PAGINATED_SPREAD_2COL');
-                      setCurrentPageIdx(0);
-                    }}
-                    className={`px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer ${
-                      flowMode === 'PAGINATED_SPREAD_2COL'
-                        ? 'bg-[#6D4AFF] text-white'
-                        : 'text-[#9A96B8]'
-                    }`}
-                  >
-                    2-Page Spread
-                  </button>
-                  <button
-                    onClick={() => {
-                      setFlowMode('CONTINUOUS_SCROLL');
-                      setCurrentPageIdx(0);
-                    }}
-                    className={`px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer ${
-                      flowMode === 'CONTINUOUS_SCROLL'
-                        ? 'bg-[#6D4AFF] text-white'
-                        : 'text-[#9A96B8]'
-                    }`}
-                  >
-                    Scroll
-                  </button>
-                </div>
-
-                {/* Highlight Color Picker */}
-                <div className="flex items-center bg-[#121022] border border-[#2C2850] rounded-lg p-1 gap-1.5">
-                  <span className="text-[10px] font-mono text-[#9A96B8] px-1">Marker:</span>
-                  {(
-                    [
-                      { id: 'YELLOW', bg: 'bg-amber-400' },
-                      { id: 'EMERALD', bg: 'bg-emerald-400' },
-                      { id: 'VIOLET', bg: 'bg-[#9A82FF]' },
-                      { id: 'ROSE', bg: 'bg-rose-400' },
-                    ] as { id: HighlightColor; bg: string }[]
-                  ).map((mc) => (
-                    <button
-                      key={mc.id}
-                      onClick={() => setActiveHighlightColor(mc.id)}
-                      className={`w-4 h-4 rounded-full ${mc.bg} cursor-pointer ${
-                        activeHighlightColor === mc.id ? 'ring-2 ring-white scale-110' : 'opacity-65'
-                      }`}
-                      title={`Highlight Marker: ${mc.id}`}
-                    />
-                  ))}
-                </div>
               </div>
             </div>
-          )}
+          </div>
 
-          {/* 3. MAIN EPUB WORKSPACE GRID: LEFT DRAWER (TOC / SEARCH / NOTES / MEDIA) + RIGHT BOOK PAGE SPREAD */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 flex-1">
-            {/* LEFT DRAWER (When open) */}
-            {leftDrawerTab !== 'CLOSED' && (
-              <div
-                className={`lg:col-span-4 border-b lg:border-b-0 lg:border-r ${currentTheme.border} ${currentTheme.cardBg} p-4 space-y-3 max-h-[860px] overflow-y-auto`}
-              >
-                {/* Book Header Card inside Drawer */}
-                <div className="flex items-start justify-between gap-2 pb-2 border-b border-current/10">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    {currentBook.coverImageUrl && (
-                      <img
-                        src={currentBook.coverImageUrl}
-                        alt={currentBook.title}
-                        className="w-12 h-16 object-cover rounded-lg border border-[#2C2850] shrink-0"
-                      />
-                    )}
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-mono font-bold uppercase text-[#6D4AFF]">
-                        MODULES: {currentBook.relatedModuleIds.join(', ')} •{' '}
-                        {currentBookPercentage}% READ
-                      </div>
-                      <h3 className="text-xs sm:text-sm font-extrabold leading-snug truncate">
-                        {currentBook.title}
-                      </h3>
-                      <p className={`text-[11px] ${currentTheme.textSecondary} truncate`}>
-                        {currentBook.authors}
-                      </p>
-                    </div>
-                  </div>
+          {/* MAIN EPUB BOOK READING PAGE (Single Clean Column, Full Vertical Scroll, Zero Clipping) */}
+          <div className="max-w-4xl mx-auto px-4 sm:px-8 lg:px-12 py-8 space-y-8">
+            {/* Chapter Title Banner */}
+            <div className={`pb-6 border-b ${currentTheme.border} space-y-3`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="px-3 py-1 rounded-lg bg-[#6D4AFF] text-white font-mono text-xs font-bold">
+                  {currentBook.title} • CHAPTER {activeBookChapter.chapterNumber} OF{' '}
+                  {currentBook.chapters.length}
+                </span>
+
+                <div className="flex items-center gap-2">
                   <button
-                    onClick={() => setLeftDrawerTab('CLOSED')}
-                    className="p-1 rounded-lg hover:bg-current/10 cursor-pointer"
-                    title="Hide Sidebar for Full-Width Spread"
+                    onClick={() =>
+                      setBookmarks((prev) => ({
+                        ...prev,
+                        [currentBookmarkKey]: !prev[currentBookmarkKey],
+                      }))
+                    }
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${currentTheme.border} flex items-center gap-1.5 cursor-pointer`}
                   >
-                    <X className="w-4 h-4" />
+                    <BookMarked className="w-3.5 h-3.5 text-[#6D4AFF]" />
+                    <span>{isChapterBookmarked ? 'Bookmarked ✓' : 'Bookmark Chapter'}</span>
                   </button>
-                </div>
-
-                {/* DRAWER TAB A: TABLE OF CONTENTS */}
-                {leftDrawerTab === 'TOC' && (
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-mono font-bold uppercase text-[#6D4AFF]">
-                      TABLE OF CONTENTS ({currentBook.chapters.length} CHAPTERS)
-                    </div>
-                    {currentBook.chapters.map((ch, cIdx) => {
-                      const isCurrent = cIdx === safeBookChapIdx;
-                      return (
-                        <button
-                          key={`${currentBook.bookId}_toc_${cIdx}`}
-                          onClick={() => {
-                            setSelectedBookChapIdx(cIdx);
-                            setCurrentPageIdx(0);
-                          }}
-                          className={`w-full text-left p-2.5 rounded-xl border text-xs transition flex items-start justify-between gap-2 cursor-pointer ${
-                            isCurrent
-                              ? 'bg-[#6D4AFF] text-white border-[#9A82FF] font-bold shadow'
-                              : `${currentTheme.pageBg} ${currentTheme.border} ${currentTheme.textPrimary} hover:border-[#6D4AFF]`
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="font-mono text-[10px] opacity-80">
-                              Chapter {ch.chapterNumber} • {ch.contentParagraphs.length} ¶ •{' '}
-                              {ch.images.length} Fig
-                            </div>
-                            <div className="leading-snug mt-0.5">{ch.title}</div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* DRAWER TAB B: FULL-BOOK SEARCH */}
-                {leftDrawerTab === 'SEARCH' && (
-                  <div className="space-y-3">
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-[#9A96B8] absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search any word, formula, or term inside this book..."
-                        className={`w-full pl-8 pr-3 py-2 rounded-xl text-xs border ${currentTheme.border} ${currentTheme.pageBg} ${currentTheme.textPrimary} focus:outline-none`}
-                      />
-                    </div>
-                    <div className="text-[11px] font-mono opacity-75">
-                      {searchQuery.trim()
-                        ? `Found ${fullBookSearchResults.length} paragraph matches in ${currentBook.title}`
-                        : 'Type a keyword above to search every chapter and paragraph.'}
-                    </div>
-                    <div className="space-y-2">
-                      {fullBookSearchResults.slice(0, 40).map((res, rIdx) => (
-                        <button
-                          key={rIdx}
-                          onClick={() => {
-                            setSelectedBookChapIdx(res.cIdx);
-                            setCurrentPageIdx(
-                              flowMode === 'CONTINUOUS_SCROLL'
-                                ? 0
-                                : Math.floor(res.pIdx / parasPerPage)
-                            );
-                          }}
-                          className={`w-full text-left p-2.5 rounded-xl border ${currentTheme.border} ${currentTheme.pageBg} text-xs space-y-1 hover:border-[#6D4AFF] cursor-pointer`}
-                        >
-                          <div className="font-mono text-[10px] text-[#6D4AFF] font-bold">
-                            Ch {res.chNum}: {res.chTitle} (¶ {res.pIdx + 1})
-                          </div>
-                          <p className="line-clamp-3 text-[11px] opacity-90">{res.p}</p>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* DRAWER TAB C: BOOKMARKS, HIGHLIGHTS & STUDY NOTES */}
-                {leftDrawerTab === 'BOOKMARKS_NOTES' && (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-mono font-bold uppercase text-[#6D4AFF]">
-                        HIGHLIGHTS & MARGIN NOTES
-                      </span>
-                      <button
-                        onClick={handleExportNotesMarkdown}
-                        className="px-2.5 py-1 rounded-lg bg-[#6D4AFF] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Download className="w-3 h-3" />
-                        <span>Export .MD</span>
-                      </button>
-                    </div>
-
-                    {highlights.filter((h) => h.bookId === currentBook.bookId).length === 0 ? (
-                      <p className={`text-xs ${currentTheme.textSecondary}`}>
-                        No highlights or margin notes in this book yet. Click "Highlight" or "Note"
-                        on any paragraph on the right page to save annotations.
-                      </p>
-                    ) : (
-                      <div className="space-y-2">
-                        {highlights
-                          .filter((h) => h.bookId === currentBook.bookId)
-                          .map((h) => (
-                            <div
-                              key={h.id}
-                              className={`p-3 rounded-xl border ${currentTheme.border} ${currentTheme.pageBg} space-y-1.5 text-xs`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="font-mono text-[10px] font-bold text-[#6D4AFF]">
-                                  Chapter {h.chapterNumber} • ¶ {h.paragraphIndex + 1}
-                                </span>
-                                <button
-                                  onClick={() =>
-                                    setHighlights((prev) =>
-                                      prev.filter((item) => item.id !== h.id)
-                                    )
-                                  }
-                                  className="text-rose-400 hover:text-rose-300 cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                              <p className="italic text-[11px] opacity-90">"{h.snippet}..."</p>
-                              {h.note && (
-                                <div className="p-2 rounded bg-[#6D4AFF]/15 text-[11px] font-semibold">
-                                  Note: {h.note}
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* DRAWER TAB D: FIGURES & VIDEOS IN THIS BOOK */}
-                {leftDrawerTab === 'FIGURES_VIDEOS' && (
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <div className="text-[11px] font-mono font-bold uppercase text-[#6D4AFF]">
-                        VISUAL FIGURES IN THIS BOOK ({currentBook.galleryImages.length})
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        {currentBook.galleryImages.map((img, i) => (
-                          <div
-                            key={i}
-                            onClick={() => setZoomedFigure(img)}
-                            className={`rounded-xl border ${currentTheme.border} ${currentTheme.pageBg} overflow-hidden cursor-pointer`}
-                          >
-                            <img
-                              src={img.url}
-                              alt={img.caption}
-                              className="w-full h-24 object-contain bg-white p-1"
-                            />
-                            <div className="p-1.5 text-[10px] line-clamp-2">{img.caption}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {currentBook.videoLinks.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="text-[11px] font-mono font-bold uppercase text-rose-400">
-                          VIDEO LECTURES ({currentBook.videoLinks.length})
-                        </div>
-                        {currentBook.videoLinks.map((v, i) => (
-                          <div
-                            key={i}
-                            className={`p-2.5 rounded-xl border ${currentTheme.border} ${currentTheme.pageBg} space-y-1.5 text-xs`}
-                          >
-                            <div className="font-bold line-clamp-1">{v.contextTitle}</div>
-                            <div className="flex items-center gap-2">
-                              {v.embedUrl && (
-                                <button
-                                  onClick={() => setActiveVideoEmbedUrl(v.embedUrl)}
-                                  className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
-                                >
-                                  Play In-App
-                                </button>
-                              )}
-                              <a
-                                href={v.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-2 py-1 rounded bg-[#6D4AFF] text-white text-[10px] font-bold"
-                              >
-                                Open Link
-                              </a>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* RIGHT EPUB BOOK PAGE CANVAS (Full 12 cols when sidebar closed, 8 cols when open) */}
-            <div
-              className={`${
-                leftDrawerTab === 'CLOSED' ? 'lg:col-span-12' : 'lg:col-span-8'
-              } flex flex-col justify-between ${marginPaddingClass} min-h-[760px]`}
-            >
-              {/* Top Running Book Header */}
-              <div
-                className={`flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b ${currentTheme.border}`}
-              >
-                <div className="min-w-0">
-                  <div className="text-[11px] font-mono font-bold uppercase text-[#6D4AFF] truncate">
-                    {currentBook.title} • CHAPTER {activeBookChapter.chapterNumber} OF{' '}
-                    {currentBook.chapters.length}
-                  </div>
-                  <h1 className="text-lg sm:text-2xl font-extrabold leading-snug mt-0.5">
-                    {activeBookChapter.title}
-                  </h1>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="px-2.5 py-1 rounded-lg bg-[#6D4AFF]/15 text-[#6D4AFF] font-mono text-xs font-bold">
-                    {flowMode === 'CONTINUOUS_SCROLL'
-                      ? `${allChapterParas.length} Paragraphs`
-                      : `Page ${safePageIdx + 1} of ${totalPagesInChapter}`}
-                  </span>
 
                   <button
                     onClick={() => {
@@ -1440,291 +974,319 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                         ) || EXPANDED_228_NQF5_CATALOGUE[0];
                       onOpenLessonInClassroom(mod.moduleId, mod.units[0].unitId);
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-[#6D4AFF] hover:bg-[#7E5FFF] text-white text-xs font-bold hidden sm:flex items-center gap-1.5 cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-xl bg-[#6D4AFF] hover:bg-[#7E5FFF] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     <GraduationCap className="w-3.5 h-3.5" />
-                    <span>Module {currentBook.primaryModuleId} Classroom</span>
+                    <span>Module {currentBook.primaryModuleId} Classroom →</span>
                   </button>
                 </div>
               </div>
 
-              {/* Active In-App Video Player (if triggered) */}
-              {activeVideoEmbedUrl && (
-                <div className="mb-5 p-4 rounded-2xl bg-[#1C1933] border border-[#6D4AFF] space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono font-bold text-[#9A82FF]">
-                      EMBEDDED TEXTBOOK VIDEO PLAYER
-                    </span>
-                    <button
-                      onClick={() => setActiveVideoEmbedUrl(null)}
-                      className="px-2.5 py-1 rounded bg-rose-600 text-white text-xs font-bold cursor-pointer"
+              <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight">
+                {activeBookChapter.title}
+              </h1>
+
+              <p className={`text-xs ${currentTheme.textSecondary}`}>
+                Authors: {currentBook.authors} • Publisher: {currentBook.publisher}
+              </p>
+            </div>
+
+            {/* Chapter Sections Outline */}
+            {activeBookChapter.subHeadings.length > 0 && (
+              <div
+                className={`p-5 rounded-2xl border ${currentTheme.border} ${currentTheme.accentBg} space-y-3`}
+              >
+                <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#6D4AFF]">
+                  SECTIONS IN THIS CHAPTER ({activeBookChapter.subHeadings.length})
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm">
+                  {activeBookChapter.subHeadings.map((sh, i) => (
+                    <div key={i} className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#1B7F43] shrink-0 mt-0.5" />
+                      <span className="font-semibold">{sh}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Chapter Visual Figures & Diagrams */}
+            {(activeBookChapter.images.length > 0 ||
+              currentBook.galleryImages.length > 0) && (
+              <div
+                className={`p-5 rounded-2xl border ${currentTheme.border} ${currentTheme.cardBg} space-y-4`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono font-bold uppercase text-[#6D4AFF] flex items-center gap-1.5">
+                    <ImageIcon className="w-4 h-4" />
+                    <span>CHAPTER VISUAL FIGURES & DIAGRAMS (CLICK ANY FIGURE TO ENLARGE)</span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {(activeBookChapter.images.length > 0
+                    ? activeBookChapter.images
+                    : currentBook.galleryImages.slice(0, 2)
+                  ).map((img, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => setZoomedFigure(img)}
+                      className={`rounded-2xl border ${currentTheme.border} ${currentTheme.pageBg} overflow-hidden cursor-pointer hover:border-[#6D4AFF] transition flex flex-col justify-between shadow`}
                     >
-                      Close Video
-                    </button>
+                      <img
+                        src={img.url}
+                        alt={img.caption}
+                        className="w-full max-h-72 object-contain bg-white p-2"
+                      />
+                      <div className="p-3 text-xs font-semibold border-t border-current/10">
+                        {img.caption}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* FULL CHAPTER TEXT PARAGRAPHS (All Paragraphs Rendered Cleanly With Highlight & Note Controls) */}
+            <div className={`space-y-5 ${fontClass}`}>
+              {allChapterParas.map((paraText, pIdx) => {
+                const hl = highlights.find(
+                  (h) =>
+                    h.bookId === currentBook.bookId &&
+                    h.chapterNumber === activeBookChapter.chapterNumber &&
+                    h.paragraphIndex === pIdx
+                );
+                const isBeingSpoken = isReadingAloud && readingParaIdx === pIdx;
+
+                return (
+                  <div
+                    key={pIdx}
+                    className={`p-5 rounded-2xl border ${currentTheme.border} ${
+                      isBeingSpoken
+                        ? 'ring-2 ring-[#6EE7B0] bg-[#6EE7B0]/15'
+                        : hl
+                        ? highlightColorStyles[hl.color]
+                        : currentTheme.cardBg
+                    } space-y-3 transition`}
+                  >
+                    <div className="flex items-center justify-between gap-2 font-sans border-b border-current/10 pb-2">
+                      <span className="text-xs font-mono opacity-60">
+                        Paragraph {pIdx + 1} of {allChapterParas.length}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleToggleHighlight(pIdx, paraText)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${currentTheme.border} flex items-center gap-1 cursor-pointer`}
+                        >
+                          <Highlighter className="w-3.5 h-3.5 text-amber-400" />
+                          <span>{hl ? 'Highlighted ✓' : 'Highlight'}</span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            setActiveNoteInputPara(activeNoteInputPara === pIdx ? null : pIdx);
+                            setNoteDraftText(hl?.note || '');
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${currentTheme.border} flex items-center gap-1 cursor-pointer`}
+                        >
+                          <StickyNote className="w-3.5 h-3.5 text-[#9A82FF]" />
+                          <span>{hl?.note ? 'Edit Note' : 'Add Note'}</span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            setIsReadingAloud(true);
+                            speakParagraphAt(pIdx);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${currentTheme.border} flex items-center gap-1 cursor-pointer`}
+                          title="Read Aloud from Here"
+                        >
+                          <Volume2 className="w-3.5 h-3.5 text-[#6EE7B0]" />
+                          <span className="hidden sm:inline">Listen</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <p
+                      className="leading-relaxed"
+                      style={{ fontSize: `${fontSizePx}px`, lineHeight: 1.75 }}
+                    >
+                      {paraText}
+                    </p>
+
+                    {hl?.note && (
+                      <div className="p-3 rounded-xl bg-[#6D4AFF]/15 border border-[#9A82FF]/40 text-xs font-sans">
+                        <strong className="text-[#9A82FF]">My Study Note:</strong> {hl.note}
+                      </div>
+                    )}
+
+                    {activeNoteInputPara === pIdx && (
+                      <div className="p-3 rounded-xl bg-[#121022] border border-[#9A82FF] space-y-2 font-sans text-white">
+                        <textarea
+                          rows={2}
+                          value={noteDraftText}
+                          onChange={(e) => setNoteDraftText(e.target.value)}
+                          placeholder="Write your study note for this paragraph..."
+                          className="w-full bg-[#1C1933] border border-[#2C2850] rounded-lg p-2.5 text-xs text-white focus:outline-none"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            onClick={() => setActiveNoteInputPara(null)}
+                            className="px-3 py-1 rounded-lg bg-[#2B2840] text-xs cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            onClick={() => handleSaveNote(pIdx, paraText)}
+                            className="px-3.5 py-1 rounded-lg bg-[#6D4AFF] text-white text-xs font-bold cursor-pointer"
+                          >
+                            Save Note
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="aspect-video w-full rounded-xl overflow-hidden bg-black">
+                );
+              })}
+            </div>
+
+            {/* Chapter Video Lectures & Web Links */}
+            {(activeBookChapter.links.length > 0 || currentBook.videoLinks.length > 0) && (
+              <div
+                className={`p-5 rounded-2xl border ${currentTheme.border} ${currentTheme.cardBg} space-y-4 font-sans`}
+              >
+                <div className="text-xs font-mono font-bold uppercase text-[#6D4AFF] flex items-center gap-1.5">
+                  <Video className="w-4 h-4" />
+                  <span>
+                    EMBEDDED CHAPTER VIDEO LECTURES & MULTIMEDIA LINKS (
+                    {activeBookChapter.links.length || currentBook.videoLinks.length})
+                  </span>
+                </div>
+
+                {activeVideoEmbedUrl && (
+                  <div className="aspect-video w-full rounded-2xl overflow-hidden border border-[#6D4AFF] bg-black">
                     <iframe
                       src={activeVideoEmbedUrl}
-                      title="ePub Embedded Video"
+                      title="Embedded Chapter Video"
                       className="w-full h-full"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen
                     />
                   </div>
-                </div>
-              )}
-
-              {/* Chapter Visual Figures & Sub-Headings Ribbon (Shown on Page 1 of Chapter or Scroll Mode) */}
-              {(safePageIdx === 0 || flowMode === 'CONTINUOUS_SCROLL') && (
-                <div className="space-y-4 mb-5">
-                  {activeBookChapter.subHeadings.length > 0 && (
-                    <div
-                      className={`p-4 rounded-2xl border ${currentTheme.border} ${currentTheme.accentBg} space-y-2`}
-                    >
-                      <div className="text-[11px] font-mono font-bold uppercase text-[#6D4AFF]">
-                        CHAPTER OUTLINE & SECTIONS
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {activeBookChapter.subHeadings.map((sh, i) => (
-                          <span
-                            key={i}
-                            className={`px-2.5 py-1 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} text-xs font-medium`}
-                          >
-                            {sh}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {(activeBookChapter.images.length > 0 ||
-                    currentBook.galleryImages.length > 0) && (
-                    <div
-                      className={`p-4 rounded-2xl border ${currentTheme.border} ${currentTheme.cardBg} space-y-2.5`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-mono font-bold uppercase text-[#6D4AFF] flex items-center gap-1.5">
-                          <ImageIcon className="w-3.5 h-3.5" />
-                          <span>CHAPTER VISUAL FIGURES & DIAGRAMS (TAP TO ZOOM)</span>
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {(activeBookChapter.images.length > 0
-                          ? activeBookChapter.images
-                          : currentBook.galleryImages.slice(0, 2)
-                        ).map((img, idx) => (
-                          <div
-                            key={idx}
-                            onClick={() => setZoomedFigure(img)}
-                            className={`rounded-xl border ${currentTheme.border} ${currentTheme.pageBg} overflow-hidden cursor-pointer hover:border-[#6D4AFF] transition flex items-center gap-3 p-2`}
-                          >
-                            <img
-                              src={img.url}
-                              alt={img.caption}
-                              className="w-24 h-24 object-contain bg-white rounded-lg p-1 shrink-0"
-                            />
-                            <div className="text-xs font-semibold leading-snug line-clamp-3">
-                              {img.caption}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* MAIN EPUB PAGE CONTENT: 2-COLUMN OPEN BOOK SPREAD VS SINGLE PAGE */}
-              <div className={`flex-1 ${fontClass}`}>
-                {flowMode === 'PAGINATED_SPREAD_2COL' ? (
-                  <div
-                    className={`grid grid-cols-1 md:grid-cols-2 gap-6 md:divide-x ${currentTheme.spineShadow} p-4 sm:p-6 rounded-2xl border ${currentTheme.border} ${currentTheme.cardBg} shadow-inner min-h-[460px]`}
-                  >
-                    {/* Left Page of Spread */}
-                    <div className="space-y-4 pr-0 md:pr-4">
-                      <div className="text-[10px] font-mono uppercase opacity-50 flex items-center justify-between">
-                        <span>{currentBook.title}</span>
-                        <span>Left Page • Spread {safePageIdx + 1}A</span>
-                      </div>
-                      {leftSpreadParas.map((item) => renderParagraphBlock(item))}
-                    </div>
-
-                    {/* Right Page of Spread */}
-                    <div className="space-y-4 pl-0 md:pl-6">
-                      <div className="text-[10px] font-mono uppercase opacity-50 flex items-center justify-between">
-                        <span>Ch {activeBookChapter.chapterNumber}</span>
-                        <span>Right Page • Spread {safePageIdx + 1}B</span>
-                      </div>
-                      {rightSpreadParas.length > 0 ? (
-                        rightSpreadParas.map((item) => renderParagraphBlock(item))
-                      ) : (
-                        <div className="h-full flex flex-col items-center justify-center text-center p-6 opacity-75 space-y-3 font-sans">
-                          <CheckCircle2 className="w-8 h-8 text-[#6EE7B0]" />
-                          <div className="text-sm font-bold">
-                            End of Chapter {activeBookChapter.chapterNumber}
-                          </div>
-                          <button
-                            onClick={handleTurnNextPageOrChapter}
-                            className="px-4 py-2 rounded-xl bg-[#6D4AFF] text-white text-xs font-bold cursor-pointer"
-                          >
-                            Continue to Next Chapter →
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className={`p-5 sm:p-8 rounded-2xl border ${currentTheme.border} ${currentTheme.cardBg} space-y-4 shadow-inner min-h-[460px]`}
-                  >
-                    {visiblePageParas.map((item) => renderParagraphBlock(item))}
-                  </div>
                 )}
-              </div>
 
-              {/* Embedded Chapter Video & Web Links Bar */}
-              {(activeBookChapter.links.length > 0 || currentBook.videoLinks.length > 0) && (
-                <div
-                  className={`mt-5 p-4 rounded-2xl border ${currentTheme.border} ${currentTheme.cardBg} space-y-2.5 font-sans`}
-                >
-                  <div className="text-[11px] font-mono font-bold uppercase text-[#6D4AFF] flex items-center gap-1.5">
-                    <Video className="w-3.5 h-3.5" />
-                    <span>
-                      CHAPTER VIDEO LECTURES & INTERACTIVE RESOURCES (
-                      {activeBookChapter.links.length || currentBook.videoLinks.length})
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {(activeBookChapter.links.length > 0
-                      ? activeBookChapter.links
-                      : currentBook.videoLinks.slice(0, 6)
-                    ).map((lnk, idx) => (
-                      <div
-                        key={idx}
-                        className={`px-3 py-1.5 rounded-xl border ${currentTheme.border} ${currentTheme.pageBg} flex items-center gap-2 text-xs`}
-                      >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {(activeBookChapter.links.length > 0
+                    ? activeBookChapter.links
+                    : currentBook.videoLinks.slice(0, 6)
+                  ).map((lnk, idx) => (
+                    <div
+                      key={idx}
+                      className={`p-3.5 rounded-xl border ${currentTheme.border} ${currentTheme.pageBg} flex flex-col justify-between gap-2`}
+                    >
+                      <div className="space-y-1">
                         <span
-                          className={`w-2 h-2 rounded-full ${
-                            lnk.isVideo ? 'bg-rose-500' : 'bg-[#6D4AFF]'
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                            lnk.isVideo
+                              ? 'bg-rose-500/20 text-rose-400'
+                              : 'bg-[#6D4AFF]/20 text-[#6D4AFF]'
                           }`}
-                        />
-                        <span className="font-semibold truncate max-w-[220px]">
-                          {lnk.contextTitle}
+                        >
+                          {lnk.isVideo ? 'VIDEO LECTURE' : 'WEB RESOURCE'}
                         </span>
+                        <div className="text-xs font-bold line-clamp-2">{lnk.contextTitle}</div>
+                        <div className="text-[11px] font-mono opacity-70 truncate">{lnk.url}</div>
+                      </div>
+                      <div className="flex items-center gap-2 pt-1">
                         {lnk.embedUrl && (
                           <button
-                            onClick={() => setActiveVideoEmbedUrl(lnk.embedUrl)}
-                            className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                            onClick={() =>
+                              setActiveVideoEmbedUrl(
+                                activeVideoEmbedUrl === lnk.embedUrl ? null : lnk.embedUrl
+                              )
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                           >
-                            Play
+                            <PlayCircle className="w-3.5 h-3.5" />
+                            <span>Watch In-App</span>
                           </button>
                         )}
                         <a
                           href={lnk.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[#6D4AFF] hover:underline font-bold text-[11px] flex items-center gap-0.5"
+                          className="px-3 py-1.5 rounded-lg bg-[#6D4AFF] text-white text-xs font-bold flex items-center gap-1"
                         >
-                          <span>Open</span>
-                          <ExternalLink className="w-3 h-3" />
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Open Link</span>
                         </a>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* BOTTOM EPUB SCRUBBER SLIDER & PAGE-TURN FOOTER */}
-              <div
-                className={`mt-6 pt-4 border-t ${currentTheme.border} space-y-3 font-sans`}
-              >
-                {/* Page Scrubber Slider */}
-                {flowMode !== 'CONTINUOUS_SCROLL' && totalPagesInChapter > 1 && (
-                  <div className="flex items-center gap-3">
-                    <span className="text-[11px] font-mono opacity-75 shrink-0">
-                      Page {safePageIdx + 1}/{totalPagesInChapter}
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={totalPagesInChapter - 1}
-                      value={safePageIdx}
-                      onChange={(e) => setCurrentPageIdx(Number(e.target.value))}
-                      aria-label="ePub Page Scrubber"
-                      className="flex-1 accent-[#6D4AFF] cursor-pointer"
-                    />
-                    <span className="text-[11px] font-mono opacity-75 shrink-0">
-                      {currentBookPercentage}% of Book
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <button
-                    disabled={safeBookChapIdx === 0 && safePageIdx === 0}
-                    onClick={handleTurnPrevPageOrChapter}
-                    className={`px-4 py-2.5 rounded-xl border ${currentTheme.border} font-bold text-xs flex items-center gap-2 cursor-pointer disabled:opacity-40`}
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span>
-                      {flowMode !== 'CONTINUOUS_SCROLL' && safePageIdx > 0
-                        ? `Previous Page (${safePageIdx})`
-                        : '← Previous Chapter'}
-                    </span>
-                  </button>
-
-                  <div className="text-xs font-mono text-center">
-                    <span>
-                      Ch {activeBookChapter.chapterNumber} ({safeBookChapIdx + 1}/
-                      {currentBook.chapters.length})
-                    </span>
-                    <span className="mx-2">•</span>
-                    <span>Use ← / → Arrow Keys to Turn Pages</span>
-                  </div>
-
-                  <button
-                    disabled={
-                      safeBookChapIdx >= currentBook.chapters.length - 1 &&
-                      safePageIdx >= totalPagesInChapter - 1
-                    }
-                    onClick={handleTurnNextPageOrChapter}
-                    className="px-5 py-2.5 rounded-xl bg-[#6D4AFF] hover:bg-[#7E5FFF] text-white font-bold text-xs flex items-center gap-2 cursor-pointer disabled:opacity-40 shadow"
-                  >
-                    <span>
-                      {flowMode !== 'CONTINUOUS_SCROLL' &&
-                      safePageIdx < totalPagesInChapter - 1
-                        ? `Next Page (${safePageIdx + 2}/${totalPagesInChapter}) →`
-                        : 'Next Chapter →'}
-                    </span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+                    </div>
+                  ))}
                 </div>
               </div>
+            )}
+
+            {/* Bottom Chapter Navigation Footer */}
+            <div
+              className={`pt-6 border-t ${currentTheme.border} flex flex-wrap items-center justify-between gap-3 font-sans`}
+            >
+              <button
+                disabled={safeBookChapIdx <= 0}
+                onClick={() => handleSelectChapter(Math.max(0, safeBookChapIdx - 1))}
+                className={`px-5 py-3 rounded-2xl border ${currentTheme.border} font-extrabold text-xs sm:text-sm flex items-center gap-2 cursor-pointer disabled:opacity-40`}
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>
+                  Previous Chapter (
+                  {safeBookChapIdx > 0
+                    ? currentBook.chapters[safeBookChapIdx - 1].chapterNumber
+                    : 'Start'}
+                  )
+                </span>
+              </button>
+
+              <button
+                onClick={() => setTocModalOpen(true)}
+                className="px-4 py-3 rounded-2xl bg-[#1C1933] border border-[#2C2850] text-white font-bold text-xs sm:text-sm cursor-pointer"
+              >
+                View All {currentBook.chapters.length} Chapters
+              </button>
+
+              <button
+                disabled={safeBookChapIdx >= currentBook.chapters.length - 1}
+                onClick={() =>
+                  handleSelectChapter(
+                    Math.min(currentBook.chapters.length - 1, safeBookChapIdx + 1)
+                  )
+                }
+                className="px-6 py-3 rounded-2xl bg-[#6D4AFF] hover:bg-[#7E5FFF] text-white font-extrabold text-xs sm:text-sm flex items-center gap-2 cursor-pointer disabled:opacity-40 shadow-lg"
+              >
+                <span>
+                  Next Chapter (
+                  {safeBookChapIdx < currentBook.chapters.length - 1
+                    ? currentBook.chapters[safeBookChapIdx + 1].chapterNumber
+                    : 'End'}
+                  )
+                </span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </div>
       )}
 
       {/* =====================================================================
-          VIEW 2: ALL 19 EBOOKS LIBRARY BOOKSHELF
+          VIEW 2: ALL 19 EBOOKS LIBRARY BOOKSHELF (WITH DIRECT CHAPTER BUTTONS!)
          ===================================================================== */}
       {viewMode === 'BOOKSHELF_19' && (
         <div className="space-y-4">
           <div className="bg-[#1C1933] border border-[#2C2850] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1 max-w-3xl">
               <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#9A82FF]">
-                COMPLETE BUSINESS EBOOK LIBRARY VAULT (G:\My Drive\02_library\ebooks\business)
+                COMPLETE 19-BOOK LIBRARY
               </div>
               <h2 className="text-xl font-extrabold text-white">
-                All {allAvailableBooks.length} Full Textbooks Integrated Across Your 10 NQF Level 5
-                Modules
+                Click Any Book or Any Individual Chapter Chip Below to Open It Immediately
               </h2>
-              <p className="text-xs text-[#9A96B8]">
-                Includes all {totalLibraryChapters} extracted chapters, {totalLibraryImages} visual
-                figures/diagrams, and {totalLibraryLinks} embedded links ({totalLibraryVideos}{' '}
-                video lectures & multimedia resources). Click any volume below to read it inside the
-                embedded ePub reader.
-              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
@@ -1745,23 +1307,26 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {visibleBooks.map((book, idx) => (
               <div
                 key={book.bookId}
-                onClick={() => handleOpenBookInReader(book.bookId)}
-                className="bg-[#1C1933] border border-[#2C2850] hover:border-[#9A82FF] rounded-2xl p-4 flex flex-col justify-between gap-4 transition cursor-pointer group shadow-lg"
+                className="bg-[#1C1933] border border-[#2C2850] hover:border-[#9A82FF] rounded-2xl p-5 flex flex-col justify-between gap-4 transition shadow-lg"
               >
                 <div className="space-y-3">
-                  <div className="flex items-start gap-3.5">
+                  <div className="flex items-start gap-4">
                     {book.coverImageUrl ? (
                       <img
                         src={book.coverImageUrl}
                         alt={book.title}
-                        className="w-20 h-28 object-cover rounded-xl border border-[#2C2850] shrink-0 bg-[#121022]"
+                        onClick={() => handleSelectBook(book.bookId)}
+                        className="w-20 h-28 object-cover rounded-xl border border-[#2C2850] shrink-0 bg-[#121022] cursor-pointer"
                       />
                     ) : (
-                      <div className="w-20 h-28 rounded-xl bg-[#121022] border border-[#2C2850] flex items-center justify-center text-[#9A82FF] font-mono text-xs font-bold shrink-0">
+                      <div
+                        onClick={() => handleSelectBook(book.bookId)}
+                        className="w-20 h-28 rounded-xl bg-[#121022] border border-[#2C2850] flex items-center justify-center text-[#9A82FF] font-mono text-xs font-bold shrink-0 cursor-pointer"
+                      >
                         {book.format}
                       </div>
                     )}
@@ -1769,49 +1334,61 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="px-2 py-0.5 rounded bg-[#6D4AFF] text-white text-[10px] font-mono font-bold">
-                          VOL {idx + 1} • {book.format}
+                          BOOK {idx + 1} • {book.chapters.length} CHAPTERS
                         </span>
                         <span className="px-2 py-0.5 rounded bg-[#121022] border border-[#2C2850] text-[#6EE7B0] text-[10px] font-mono font-bold">
                           Modules: {book.relatedModuleIds.join(', ')}
                         </span>
                       </div>
 
-                      <h3 className="text-sm font-extrabold text-white group-hover:text-[#9A82FF] leading-snug">
+                      <h3
+                        onClick={() => handleSelectBook(book.bookId)}
+                        className="text-base font-extrabold text-white hover:text-[#9A82FF] leading-snug cursor-pointer"
+                      >
                         {book.title}
                       </h3>
 
-                      <p className="text-[11px] text-[#9A96B8] line-clamp-2">
+                      <p className="text-xs text-[#9A96B8] line-clamp-1">
                         <strong>Authors:</strong> {book.authors}
                       </p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5 pt-1">
-                    <div className="p-2 rounded-xl bg-[#121022] border border-[#2C2850] text-center">
-                      <div className="text-xs font-extrabold text-white">{book.totalChapters}</div>
-                      <div className="text-[10px] font-mono text-[#9A96B8]">Chapters</div>
+                  {/* Direct Clickable Chapter Buttons */}
+                  <div className="space-y-1.5 pt-2 border-t border-[#2C2850]">
+                    <div className="text-[11px] font-mono font-bold text-[#9A82FF]">
+                      TAP ANY CHAPTER TO OPEN DIRECTLY:
                     </div>
-                    <div className="p-2 rounded-xl bg-[#121022] border border-[#2C2850] text-center">
-                      <div className="text-xs font-extrabold text-[#6EE7B0]">
-                        {book.totalImages}
-                      </div>
-                      <div className="text-[10px] font-mono text-[#9A96B8]">Figures</div>
-                    </div>
-                    <div className="p-2 rounded-xl bg-[#121022] border border-[#2C2850] text-center">
-                      <div className="text-xs font-extrabold text-[#F5C75B]">
-                        {book.videoLinks.length}/{book.totalLinks}
-                      </div>
-                      <div className="text-[10px] font-mono text-[#9A96B8]">Videos/Links</div>
+                    <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                      {book.chapters.map((ch, cIdx) => (
+                        <button
+                          key={cIdx}
+                          onClick={() => handleSelectBook(book.bookId, cIdx)}
+                          className="w-full text-left px-3 py-2 rounded-xl bg-[#121022] hover:bg-[#6D4AFF] border border-[#2C2850] text-xs text-[#F2F0FF] hover:text-white font-semibold flex items-center justify-between gap-2 transition cursor-pointer"
+                        >
+                          <span className="truncate">
+                            <strong>Ch {ch.chapterNumber}:</strong> {ch.title}
+                          </span>
+                          <span className="text-[10px] font-mono shrink-0 opacity-80">
+                            Open →
+                          </span>
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </div>
 
                 <div className="pt-3 border-t border-[#2C2850] flex items-center justify-between">
-                  <span className="text-[11px] font-mono text-[#9A96B8]">{book.publisher}</span>
-                  <span className="px-3.5 py-1.5 rounded-xl bg-[#6D4AFF] group-hover:bg-[#7E5FFF] text-white font-bold text-xs flex items-center gap-1.5">
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>Open in ePub Reader →</span>
+                  <span className="text-xs font-mono text-[#6EE7B0]">
+                    {book.totalImages} Figures • {book.videoLinks.length} Videos
                   </span>
+                  <button
+                    onClick={() => handleSelectBook(book.bookId)}
+                    className="px-4 py-2 rounded-xl bg-[#6D4AFF] hover:bg-[#7E5FFF] text-white font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Open Book in Reader →</span>
+                  </button>
                 </div>
               </div>
             ))}
@@ -1820,7 +1397,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       )}
 
       {/* =====================================================================
-          VIEW 3: ALL BOOK VIDEOS, MULTIMEDIA LINKS & VISUAL FIGURES GALLERY
+          VIEW 3: ALL BOOK VIDEOS & VISUAL FIGURES GALLERY
          ===================================================================== */}
       {viewMode === 'MEDIA_GALLERY' && (
         <div className="space-y-5">
@@ -1831,7 +1408,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               </div>
               <h2 className="text-xl font-extrabold text-white mt-1">
                 {totalLibraryVideos} Video Lectures • {totalLibraryImages} Textbook Figures &
-                Diagrams • {totalLibraryLinks} Web Links
+                Diagrams
               </h2>
             </div>
 
@@ -1858,12 +1435,12 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2C2850] pb-3">
                 <div>
                   <span className="text-xs font-mono font-bold text-[#9A82FF]">
-                    MODULES: {book.relatedModuleIds.join(', ')} • {book.filename}
+                    MODULES: {book.relatedModuleIds.join(', ')}
                   </span>
                   <h3 className="text-base font-extrabold text-white">{book.title}</h3>
                 </div>
                 <button
-                  onClick={() => handleOpenBookInReader(book.bookId, 0)}
+                  onClick={() => handleSelectBook(book.bookId)}
                   className="px-3.5 py-1.5 rounded-xl bg-[#6D4AFF] text-white text-xs font-bold cursor-pointer"
                 >
                   Open Book in ePub Reader →
@@ -1871,76 +1448,23 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               </div>
 
               {book.galleryImages.length > 0 && (
-                <div className="space-y-2">
-                  <div className="text-xs font-mono font-bold text-[#6EE7B0]">
-                    VISUAL FIGURES & DIAGRAMS ({book.galleryImages.length})
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
-                    {book.galleryImages.slice(0, 12).map((img, i) => (
-                      <div
-                        key={i}
-                        onClick={() => setZoomedFigure(img)}
-                        className="rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] overflow-hidden cursor-pointer flex flex-col justify-between"
-                      >
-                        <img
-                          src={img.url}
-                          alt={img.caption}
-                          className="w-full h-28 object-contain bg-white p-1"
-                        />
-                        <div className="p-1.5 text-[10px] text-[#F2F0FF] line-clamp-2">
-                          {img.caption}
-                        </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                  {book.galleryImages.slice(0, 12).map((img, i) => (
+                    <div
+                      key={i}
+                      onClick={() => setZoomedFigure(img)}
+                      className="rounded-xl bg-[#121022] border border-[#2C2850] hover:border-[#9A82FF] overflow-hidden cursor-pointer flex flex-col justify-between"
+                    >
+                      <img
+                        src={img.url}
+                        alt={img.caption}
+                        className="w-full h-28 object-contain bg-white p-1"
+                      />
+                      <div className="p-1.5 text-[10px] text-[#F2F0FF] line-clamp-2">
+                        {img.caption}
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {(book.videoLinks.length > 0 || book.webResources.length > 0) && (
-                <div className="space-y-2 pt-2">
-                  <div className="text-xs font-mono font-bold text-[#F5C75B]">
-                    VIDEO LECTURES & MULTIMEDIA LINKS ({book.videoLinks.length} Videos •{' '}
-                    {book.webResources.length} Web Links)
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {[...book.videoLinks.slice(0, 9), ...book.webResources.slice(0, 6)].map(
-                      (lnk, lIdx) => (
-                        <div
-                          key={lIdx}
-                          className="p-3 rounded-xl bg-[#121022] border border-[#2C2850] flex flex-col justify-between gap-2"
-                        >
-                          <div>
-                            <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
-                                lnk.isVideo
-                                  ? 'bg-rose-500/20 text-rose-300'
-                                  : 'bg-[#6D4AFF]/20 text-[#9A82FF]'
-                              }`}
-                            >
-                              {lnk.isVideo ? 'VIDEO' : 'RESOURCE'}
-                            </span>
-                            <div className="text-xs font-bold text-white mt-1 line-clamp-1">
-                              {lnk.contextTitle}
-                            </div>
-                            <div className="text-[10px] font-mono text-[#9A96B8] truncate">
-                              {lnk.url}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <a
-                              href={lnk.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-2.5 py-1 rounded-lg bg-[#6D4AFF] text-white text-[11px] font-bold flex items-center gap-1"
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              <span>Open Link</span>
-                            </a>
-                          </div>
-                        </div>
-                      )
-                    )}
-                  </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -1953,45 +1477,34 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
          ===================================================================== */}
       {viewMode === 'STATUTES' && (
         <div className="space-y-4">
-          <div className="bg-[#1C1933] border border-[#2C2850] rounded-2xl p-5">
-            <div className="text-xs font-mono font-bold uppercase text-[#6EE7B0]">
-              SOUTH AFRICAN STATUTORY & CORPORATE GOVERNANCE COMPENDIUM
-            </div>
-            <h2 className="text-xl font-extrabold text-white mt-1">
-              All 15 Prescribed South African Acts & King IV Principles
-            </h2>
-          </div>
-
-          <div className="space-y-4">
-            {SA_STATUTORY_CANON.map((statute) => (
-              <div
-                key={statute.id}
-                className="bg-[#1C1933] border border-[#2C2850] rounded-2xl p-5 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-extrabold text-white">{statute.fullCitation}</h3>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#121022] border border-[#2C2850] text-xs font-mono text-[#9A82FF]">
-                    Modules: {statute.moduleIds.join(', ')}
-                  </span>
-                </div>
-                <p className="text-xs text-[#F2F0FF]">{statute.corePurpose}</p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                  {statute.keyExamSections.map((sec, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3.5 rounded-xl bg-[#121022] border border-[#2C2850] space-y-1.5"
-                    >
-                      <div className="text-xs font-bold text-[#9A82FF]">{sec.section}</div>
-                      <p className="text-xs text-[#F2F0FF] leading-relaxed">{sec.rule}</p>
-                      <p className="text-[11px] text-[#6EE7B0] pt-1">
-                        <strong>Practical Effect:</strong> {sec.realWorldImpact}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+          {SA_STATUTORY_CANON.map((statute) => (
+            <div
+              key={statute.id}
+              className="bg-[#1C1933] border border-[#2C2850] rounded-2xl p-5 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-extrabold text-white">{statute.fullCitation}</h3>
+                <span className="px-2.5 py-1 rounded-lg bg-[#121022] border border-[#2C2850] text-xs font-mono text-[#9A82FF]">
+                  Modules: {statute.moduleIds.join(', ')}
+                </span>
               </div>
-            ))}
-          </div>
+              <p className="text-xs text-[#F2F0FF]">{statute.corePurpose}</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                {statute.keyExamSections.map((sec, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3.5 rounded-xl bg-[#121022] border border-[#2C2850] space-y-1.5"
+                  >
+                    <div className="text-xs font-bold text-[#9A82FF]">{sec.section}</div>
+                    <p className="text-xs text-[#F2F0FF] leading-relaxed">{sec.rule}</p>
+                    <p className="text-[11px] text-[#6EE7B0] pt-1">
+                      <strong>Practical Effect:</strong> {sec.realWorldImpact}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
