@@ -964,9 +964,11 @@ export default function App() {
 
         {/* =====================================================================
             VIEW 2: 10 COURSE MODULES DIRECTORY ('COURSE_MODULES')
+            Clean list of the 10 Modules ONLY — zero expandable breakdown underneath!
+            Clicking any module opens that module directly in the Classroom.
            ===================================================================== */}
         {mainSection === 'COURSE_MODULES' && (
-          <div className="space-y-3 pt-2">
+          <div className="max-w-2xl mx-auto space-y-3 pt-2">
             <div
               className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 flex items-center justify-between gap-3 shadow-sm`}
             >
@@ -978,158 +980,48 @@ export default function App() {
                   style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
                   className="text-lg sm:text-xl font-bold mt-0.5"
                 >
-                  Lessons & Linked Books
+                  Course Modules
                 </h1>
               </div>
             </div>
 
             <div className="space-y-2.5">
               {visibleModules.map((mod) => {
-                const isExpanded = expandedModuleListId === mod.moduleId;
                 const modProg = getModuleProgressPercent(mod.moduleId);
-                const modApplicableBooks = getApplicableBookChapters(mod.moduleId, 0);
-
                 return (
-                  <div
+                  <button
                     key={mod.moduleId}
-                    className={`rounded-xl ${ui.cardBg} border ${ui.border} overflow-hidden shadow-sm`}
+                    onClick={() => handleSelectUnit(mod.moduleId, mod.units[0].unitId)}
+                    className={`w-full text-left rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] p-4 space-y-2.5 cursor-pointer shadow-sm transition group`}
                   >
-                    <div
-                      onClick={() =>
-                        setExpandedModuleListId(isExpanded ? '' : mod.moduleId)
-                      }
-                      className="p-3.5 space-y-2.5 cursor-pointer hover:bg-[#0E4D34]/5"
-                    >
-                      <div className="flex items-center justify-between gap-2.5">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-lg bg-[#0C221A] border border-[#C88A2B] text-[#E5A93C] font-serif text-xs font-bold flex items-center justify-center shrink-0">
-                            M{mod.moduleNumber}
-                          </div>
-                          <div className="min-w-0">
-                            <div
-                              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                              className="text-sm sm:text-base font-bold truncate"
-                            >
-                              {mod.title}
-                            </div>
-                            <div className={`text-[11px] ${ui.muted} font-mono`}>
-                              {mod.code} • {modProg.done}/{modProg.total} Lessons ({modProg.pct}%)
-                            </div>
-                          </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-lg bg-[#0C221A] border border-[#C88A2B] text-[#E5A93C] font-serif text-xs font-bold flex items-center justify-center shrink-0">
+                          M{mod.moduleNumber}
                         </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              const firstBook = modApplicableBooks[0];
-                              if (firstBook) {
-                                handleOpenStandaloneBookChapter(
-                                  firstBook.book.bookId,
-                                  firstBook.chapterIdx,
-                                  false,
-                                  0
-                                );
-                              }
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-[#0E4D34] hover:bg-[#146C48] text-[11px] font-bold text-white cursor-pointer"
+                        <div className="min-w-0">
+                          <div
+                            style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                            className="text-sm sm:text-base font-bold truncate group-hover:text-[#0E4D34]"
                           >
-                            Book Ch →
-                          </button>
-                          <ChevronDown
-                            className={`w-4 h-4 ${ui.muted} transition-transform ${
-                              isExpanded ? 'rotate-180' : ''
-                            }`}
-                          />
+                            {mod.title}
+                          </div>
+                          <div className={`text-[11px] ${ui.muted} font-mono`}>
+                            {mod.code} • {modProg.done}/{modProg.total} Lessons ({modProg.pct}%)
+                          </div>
                         </div>
                       </div>
 
-                      <div className={`h-1.5 w-full rounded-full ${ui.wellBg} overflow-hidden`}>
-                        <div
-                          className="h-full bg-[#0E4D34] transition-all"
-                          style={{ width: `${modProg.pct}%` }}
-                        />
-                      </div>
+                      <ChevronRight className={`w-4 h-4 ${ui.accentEmeraldText} shrink-0`} />
                     </div>
 
-                    {isExpanded && (
-                      <div className={`p-3 pt-2 border-t ${ui.border} ${ui.wellBg} space-y-2.5`}>
-                        {/* Linked Standalone Books (Zero ePub tags!) */}
-                        <div className={`p-3 rounded-lg ${ui.cardBg} border ${ui.border} space-y-1.5`}>
-                          <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
-                            LINKED BOOKS FOR MODULE {mod.moduleNumber}
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                            {modApplicableBooks.map((item, bIdx) => {
-                              const bPct = getBookProgressPercent(item.book);
-                              const chPct =
-                                chapterReadProgressMap[
-                                  `${item.book.bookId}_CH_${item.chapterIdx}`
-                                ] || 0;
-                              return (
-                                <button
-                                  key={item.book.bookId}
-                                  onClick={() =>
-                                    handleOpenStandaloneBookChapter(
-                                      item.book.bookId,
-                                      item.chapterIdx,
-                                      false,
-                                      bIdx
-                                    )
-                                  }
-                                  className={`p-2 rounded-lg ${ui.wellBg} border ${ui.border} hover:border-[#0E4D34] text-left flex items-center justify-between gap-2 cursor-pointer`}
-                                >
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-bold truncate">
-                                      {item.book.title}
-                                    </div>
-                                    <div className={`text-[10px] font-mono ${ui.accentEmeraldText}`}>
-                                      Ch {item.chapterNumber}: {chPct}% • Book: {bPct}%
-                                    </div>
-                                  </div>
-                                  <span className="px-2 py-0.5 rounded bg-[#0E4D34] text-white text-[10px] font-bold shrink-0">
-                                    Read
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {/* Module Lessons */}
-                        <div className="space-y-1">
-                          {mod.units.map((u) => {
-                            const isDone =
-                              progressMap[u.unitId] &&
-                              progressMap[u.unitId].checkpoint !== 'UNSTARTED';
-                            return (
-                              <button
-                                key={u.unitId}
-                                onClick={() => handleSelectUnit(mod.moduleId, u.unitId)}
-                                className={`w-full text-left px-3 py-2 rounded-lg ${ui.cardBg} border ${ui.border} hover:bg-[#0E4D34] hover:text-white text-xs font-semibold flex items-center justify-between gap-2 transition cursor-pointer group`}
-                              >
-                                <span className="truncate">
-                                  <span className={`font-mono ${ui.accentBrassText} group-hover:text-[#E5A93C] mr-1.5`}>
-                                    {u.unitNumber}
-                                  </span>
-                                  {u.title}
-                                </span>
-                                <span className="flex items-center gap-1 shrink-0 font-mono text-[10px]">
-                                  {isDone ? (
-                                    <span className={`${ui.accentEmeraldText} group-hover:text-white flex items-center gap-1`}>
-                                      <CheckCircle2 className="w-3 h-3" /> 100%
-                                    </span>
-                                  ) : (
-                                    <span className={ui.muted}>→</span>
-                                  )}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                    <div className={`h-1.5 w-full rounded-full ${ui.wellBg} overflow-hidden`}>
+                      <div
+                        className="h-full bg-[#0E4D34] transition-all"
+                        style={{ width: `${modProg.pct}%` }}
+                      />
+                    </div>
+                  </button>
                 );
               })}
             </div>
