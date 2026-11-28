@@ -20,6 +20,8 @@ import {
   Trash2,
   Copy,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import {
   COMPLETE_19_LIBRARY_BOOKS_VAULT,
@@ -257,8 +259,13 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     return 1;
   });
 
-  // Smooth Vertical Scroll Percentage (0..100%) — Restores saved scroll position!
+  // Smooth Vertical Scroll Percentage (0..100%) — Restores saved scroll/page position!
   const [scrollPercent, setScrollPercent] = useState<number>(initialScrollPercent);
+  // Paginated ePub Page Number inside the active Chapter (0-indexed)
+  const [currentPageIdx, setCurrentPageIdx] = useState<number>(0);
+  // Page Layout Mode: 'PAGED' (Normal ePub app page-by-page turning!) or 'SCROLL' (Continuous vertical scroll)
+  const [pageLayoutMode, setPageLayoutMode] = useState<'PAGED' | 'SCROLL'>('PAGED');
+  const pageTurnDragRef = useRef<{ x: number; y: number } | null>(null);
   // Remembers last opened book & chapter so right-edge forward drag from Shelf returns 1 level forward to the open book!
   const [lastOpenedBookState, setLastOpenedBookState] = useState<{
     bookId: string;
@@ -497,6 +504,50 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
   const inlineFlow = buildInlineChapterFlow(activeChapter, currentBook);
 
+  // Build discrete ePub Pages (like Apple Books / Kindle) so each page has a balanced reading weight
+  const paginatedPages = React.useMemo(() => {
+    const pages: InlineBookFlowNode[][] = [];
+    let currentBucket: InlineBookFlowNode[] = [];
+    let currentWeight = 0;
+    const targetCharsPerPage = fontSize >= 22 ? 750 : fontSize <= 16 ? 1350 : 1050;
+
+    inlineFlow.forEach((node) => {
+      const nodeWeight =
+        node.kind === 'IMAGE'
+          ? 520
+          : node.kind === 'HEADING'
+          ? 140
+          : node.kind === 'LINK'
+          ? 240
+          : (node.text?.length || 180);
+
+      const lastInBucket = currentBucket[currentBucket.length - 1];
+      const isLastOnlyHeading =
+        currentBucket.length === 1 && lastInBucket && lastInBucket.kind === 'HEADING';
+
+      if (
+        currentBucket.length > 0 &&
+        !isLastOnlyHeading &&
+        (currentWeight + nodeWeight > targetCharsPerPage || currentBucket.length >= 4)
+      ) {
+        pages.push(currentBucket);
+        currentBucket = [node];
+        currentWeight = nodeWeight;
+      } else {
+        currentBucket.push(node);
+        currentWeight += nodeWeight;
+      }
+    });
+    if (currentBucket.length > 0) {
+      pages.push(currentBucket);
+    }
+    return pages.length > 0 ? pages : [inlineFlow];
+  }, [activeChapter, currentBook, fontSize]);
+
+  const totalPagesInChapter = Math.max(1, paginatedPages.length);
+  const safePageIdx = Math.min(Math.max(0, currentPageIdx), totalPagesInChapter - 1);
+  const currentPageNodes = paginatedPages[safePageIdx] || paginatedPages[0] || [];
+
   const chapKey = `${currentBook.bookId}_CH_${safeChapIdx}`;
   const storedChapterPercent = Math.max(
     scrollPercent,
@@ -542,7 +593,8 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     const targetChap = chapIdx !== undefined ? chapIdx : b.chapters.length > 1 ? 1 : 0;
     setSelectedChapIdx(targetChap);
     setLastOpenedBookState({ bookId, chapIdx: targetChap });
-    setScrollPercent(0);
+    setCurrentPageIdx(0);
+    setScrollPercent(10);
     setLeftDrawerTab('CLOSED');
     setActiveTopPanel('NONE');
     setSelectionMenu(null);
@@ -552,10 +604,13 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     }, 20);
   };
 
-  const handleSelectChapter = (cIdx: number) => {
+  const handleSelectChapter = (cIdx: number, startAtLastPage = false) => {
     stopReadingAloudImmediate();
     setSelectedChapIdx(cIdx);
-    setScrollPercent(0);
+    const nextCh = currentBook.chapters[cIdx] || currentBook.chapters[0];
+    const nextFlow = buildInlineChapterFlow(nextCh, currentBook);
+    setCurrentPageIdx(startAtLastPage ? Math.max(0, Math.ceil(nextFlow.length / 3) - 1) : 0);
+    setScrollPercent(startAtLastPage ? 100 : 10);
     setLeftDrawerTab('CLOSED');
     setSelectionMenu(null);
     setTimeout(() => {
@@ -565,15 +620,58 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
   const handleNextChapter = () => {
     if (safeChapIdx < currentBook.chapters.length - 1) {
-      handleSelectChapter(safeChapIdx + 1);
+      handleSelectChapter(safeChapIdx + 1, false);
     }
   };
 
   const handlePrevChapter = () => {
     if (safeChapIdx > 0) {
-      handleSelectChapter(safeChapIdx - 1);
+      handleSelectChapter(safeChapIdx - 1, true);
     }
   };
+
+  const handleTurnToPage = (targetPage: number) => {
+    const clamped = Math.min(Math.max(0, targetPage), totalPagesInChapter - 1);
+    setCurrentPageIdx(clamped);
+    const pct = Math.min(100, Math.max(10, Math.round(((clamped + 1) / totalPagesInChapter) * 100)));
+    setScrollPercent(pct);
+    if (pageBodyRef.current) {
+      pageBodyRef.current.scrollTop = 0;
+    }
+  };
+
+  const handleNextPage = () => {
+    if (safePageIdx < totalPagesInChapter - 1) {
+      handleTurnToPage(safePageIdx + 1);
+    } else if (safeChapIdx < currentBook.chapters.length - 1) {
+      handleSelectChapter(safeChapIdx + 1, false);
+    }
+  };
+
+  const handlePrevPage = () => {
+    if (safePageIdx > 0) {
+      handleTurnToPage(safePageIdx - 1);
+    } else if (safeChapIdx > 0) {
+      handleSelectChapter(safeChapIdx - 1, true);
+    }
+  };
+
+  // Keyboard Left/Right Arrow Page Turning (Like a desktop ePub reader!)
+  useEffect(() => {
+    if (mode !== 'BOOK') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        e.preventDefault();
+        handleNextPage();
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        handlePrevPage();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, safePageIdx, totalPagesInChapter, safeChapIdx]);
 
   // Track Smooth Vertical Scroll Position (100% Native Up & Down Scrolling!)
   const handleBodyScroll = () => {
@@ -676,6 +774,14 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
     setActiveSpokenNodeIdx(targetNode.nodeIndex);
     setActiveSpokenWordIdx(0);
+
+    // If in PAGED mode, automatically turn to the page containing the spoken paragraph!
+    const pageContainingNode = paginatedPages.findIndex((pNodes) =>
+      pNodes.some((n) => n.nodeIndex === targetNode.nodeIndex)
+    );
+    if (pageContainingNode !== -1 && pageContainingNode !== currentPageIdx) {
+      handleTurnToPage(pageContainingNode);
+    }
 
     // Smoothly scroll the spoken paragraph into view
     const domNode = pageBodyRef.current?.querySelector(
@@ -1739,6 +1845,25 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                   </>
                 )}
               </button>
+
+              <div className={`flex items-center gap-1 px-2 py-1 rounded-lg border ${t.border} ${t.surface}`}>
+                <button
+                  onClick={() => setPageLayoutMode('PAGED')}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                    pageLayoutMode === 'PAGED' ? 'bg-[#0E4D34] text-white' : ''
+                  }`}
+                >
+                  Paged
+                </button>
+                <button
+                  onClick={() => setPageLayoutMode('SCROLL')}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                    pageLayoutMode === 'SCROLL' ? 'bg-[#0E4D34] text-white' : ''
+                  }`}
+                >
+                  Scroll
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -2112,89 +2237,178 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           className="w-5 sm:w-7 shrink-0 h-full z-10 select-none"
         />
 
-        {/* THE BOOK PAGE CANVAS (100% Smooth Vertical Up & Down Scroll + Native Text Selection!) */}
+        {/* THE BOOK PAGE CANVAS (Paginated ePub Page-by-Page Mode like Apple Books/Kindle, or Scroll Mode) */}
         <div
           ref={pageBodyRef}
-          onScroll={handleBodyScroll}
+          onScroll={pageLayoutMode === 'SCROLL' ? handleBodyScroll : undefined}
           onClick={() => {
             if (leftDrawerTab !== 'CLOSED') setLeftDrawerTab('CLOSED');
             if (activeTopPanel !== 'NONE') setActiveTopPanel('NONE');
           }}
-          onMouseUp={handleCheckTextSelection}
-          onTouchEnd={() => setTimeout(handleCheckTextSelection, 60)}
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            if (!touch) return;
+            const w = window.innerWidth || 390;
+            // Ignore outermost 52px screen edges (reserved for 1-level Back/Forward edge drag)
+            if (touch.clientX <= 52 || touch.clientX >= w - 52) return;
+            pageTurnDragRef.current = { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(e) => {
+            setTimeout(handleCheckTextSelection, 60);
+            if (pageLayoutMode !== 'PAGED' || !pageTurnDragRef.current) return;
+            const touch = e.changedTouches[0];
+            if (!touch) return;
+            const dx = touch.clientX - pageTurnDragRef.current.x;
+            const dy = touch.clientY - pageTurnDragRef.current.y;
+            pageTurnDragRef.current = null;
+            if (Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+              if (dx < 0) {
+                handleNextPage();
+              } else {
+                handlePrevPage();
+              }
+            }
+          }}
+          onMouseDown={(e) => {
+            const w = window.innerWidth || 390;
+            if (e.clientX <= 52 || e.clientX >= w - 52) return;
+            pageTurnDragRef.current = { x: e.clientX, y: e.clientY };
+          }}
+          onMouseUp={(e) => {
+            if (pageLayoutMode === 'PAGED' && pageTurnDragRef.current) {
+              const dx = e.clientX - pageTurnDragRef.current.x;
+              const dy = e.clientY - pageTurnDragRef.current.y;
+              pageTurnDragRef.current = null;
+              if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+                window.getSelection()?.removeAllRanges();
+                setSelectionMenu(null);
+                if (dx < 0) {
+                  handleNextPage();
+                } else {
+                  handlePrevPage();
+                }
+                return;
+              }
+            }
+            pageTurnDragRef.current = null;
+            handleCheckTextSelection();
+          }}
           style={{
             fontFamily: fontStackMap[fontFamily],
             fontSize: `${fontSize}px`,
             lineHeight,
             WebkitOverflowScrolling: 'touch',
           }}
-          className={`flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-hidden py-5 mx-auto w-full break-words select-text ${marginClass}`}
+          className={`flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-hidden py-5 mx-auto w-full break-words select-text flex flex-col justify-between ${marginClass}`}
         >
-          {/* Running Editorial Header inside Page */}
-          <div
-            className={`flex items-center justify-between font-sans text-[11px] ${t.muted} pb-2.5 mb-4 border-b ${t.border}`}
-          >
-            <span className="truncate font-serif italic">
-              {currentBook.title} — Ch. {activeChapter.chapterNumber}: {activeChapter.title}
-            </span>
+          <div>
+            {/* Running Editorial Header inside Page */}
+            <div
+              className={`flex items-center justify-between font-sans text-[11px] ${t.muted} pb-2.5 mb-4 border-b ${t.border}`}
+            >
+              <span className="truncate font-serif italic">
+                {currentBook.title} — Ch. {activeChapter.chapterNumber}: {activeChapter.title}
+              </span>
 
-            <div className="flex items-center gap-2 shrink-0 font-mono">
-              <span>~{estMinutesRemaining} min left</span>
-              <span>•</span>
+              <div className="flex items-center gap-2 shrink-0 font-mono">
+                <span>
+                  {pageLayoutMode === 'PAGED'
+                    ? `Page ${safePageIdx + 1} of ${totalPagesInChapter}`
+                    : `~${estMinutesRemaining} min left`}
+                </span>
+                <span>•</span>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setChromeVisible((prev) => !prev);
+                  }}
+                  className={`${t.accentText} hover:underline font-bold cursor-pointer`}
+                >
+                  {chromeVisible ? 'Focus' : 'Controls'}
+                </button>
+              </div>
+            </div>
+
+            {safePageIdx === 0 && (
+              <div className={`pb-4 mb-5 border-b-2 ${t.border} space-y-1.5`}>
+                <div className={`text-xs font-mono font-bold uppercase tracking-wider ${t.accentText}`}>
+                  CHAPTER {activeChapter.chapterNumber} OF {currentBook.chapters.length}
+                </div>
+                <h1
+                  style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                  className="text-xl sm:text-3xl font-bold leading-tight break-words"
+                >
+                  {activeChapter.title}
+                </h1>
+              </div>
+            )}
+
+            {activeVideoEmbed && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className={`mb-5 p-3 rounded-2xl ${t.surface} border-2 border-[#0E4D34] space-y-2 font-sans shadow-lg`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold">Embedded Textbook Lecture Video</span>
+                  <button
+                    onClick={() => setActiveVideoEmbed(null)}
+                    className="px-2 py-0.5 rounded bg-rose-700 text-white text-xs cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+                <div className="aspect-video w-full rounded-xl overflow-hidden bg-black">
+                  <iframe
+                    src={activeVideoEmbed}
+                    title="Book Video"
+                    className="w-full h-full"
+                    allowFullScreen
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Page Content: Discrete Page Nodes in PAGED Mode, or Full Flow in SCROLL Mode */}
+            <div className="pb-6">
+              {(pageLayoutMode === 'PAGED' ? currentPageNodes : inlineFlow).map((node, i) =>
+                renderFlowNode(node, i)
+              )}
+            </div>
+          </div>
+
+          {/* Bottom-of-Page Folio Navigation Bar inside the ePub Page (Like Apple Books / Kindle) */}
+          {pageLayoutMode === 'PAGED' && (
+            <div
+              className={`pt-3 mt-4 border-t ${t.border} flex items-center justify-between font-sans text-xs select-none`}
+            >
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  setChromeVisible((prev) => !prev);
+                  handlePrevPage();
                 }}
-                className={`${t.accentText} hover:underline font-bold cursor-pointer`}
+                disabled={safePageIdx === 0 && safeChapIdx === 0}
+                className={`px-3 py-1.5 rounded-lg border ${t.border} ${t.surface} font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35`}
               >
-                {chromeVisible ? 'Focus' : 'Controls'}
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Prev Page</span>
+              </button>
+
+              <span className={`font-mono text-[11px] font-bold ${t.muted}`}>
+                Page {safePageIdx + 1} of {totalPagesInChapter}
+              </span>
+
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleNextPage();
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#0E4D34] text-[#FFFDF9] font-bold flex items-center gap-1 cursor-pointer shadow-sm"
+              >
+                <span>Next Page</span>
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
-          </div>
-
-          <div className={`pb-4 mb-5 border-b-2 ${t.border} space-y-1.5`}>
-            <div className={`text-xs font-mono font-bold uppercase tracking-wider ${t.accentText}`}>
-              CHAPTER {activeChapter.chapterNumber} OF {currentBook.chapters.length} •{' '}
-              {storedChapterPercent}% READ
-            </div>
-            <h1
-              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-              className="text-xl sm:text-3xl font-bold leading-tight break-words"
-            >
-              {activeChapter.title}
-            </h1>
-          </div>
-
-          {activeVideoEmbed && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className={`mb-5 p-3 rounded-2xl ${t.surface} border-2 border-[#0E4D34] space-y-2 font-sans shadow-lg`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold">Embedded Textbook Lecture Video</span>
-                <button
-                  onClick={() => setActiveVideoEmbed(null)}
-                  className="px-2 py-0.5 rounded bg-rose-700 text-white text-xs cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-              <div className="aspect-video w-full rounded-xl overflow-hidden bg-black">
-                <iframe
-                  src={activeVideoEmbed}
-                  title="Book Video"
-                  className="w-full h-full"
-                  allowFullScreen
-                />
-              </div>
-            </div>
           )}
-
-          {/* Full Chapter Continuous Flow (Smooth scrolling both down AND back up!) */}
-          <div className="pb-16">
-            {inlineFlow.map((node, i) => renderFlowNode(node, i))}
-          </div>
         </div>
 
         {/* DEDICATED RIGHT SCREEN-EDGE GESTURE STRIP (Drag on the right edge for Next Chapter) */}
@@ -2227,35 +2441,49 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
       </div>
 
       {/* =====================================================================
-          4. MINIMALIST BOTTOM CHAPTER PROGRESS SCRUBBER BAR
+          4. MINIMALIST BOTTOM ePub PAGE SCRUBBER BAR
          ===================================================================== */}
       {chromeVisible && (
         <footer
           className={`${t.barBg} border-t ${t.border} px-4 py-2 flex items-center justify-center gap-3 shrink-0 z-30 safe-bottom-footer`}
         >
-          <div className="flex items-center gap-3 flex-1 max-w-xl mx-auto min-w-0">
+          <div className="flex items-center gap-2.5 flex-1 max-w-xl mx-auto min-w-0">
+            <button
+              onClick={handlePrevPage}
+              aria-label="Previous Page"
+              className={`p-1 rounded border ${t.border} ${t.surface} cursor-pointer shrink-0`}
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+
             <span className="text-[10px] font-mono opacity-80 whitespace-nowrap">
-              Ch {activeChapter.chapterNumber}/{currentBook.chapters.length}
+              Ch {activeChapter.chapterNumber} • Pg {safePageIdx + 1}/{totalPagesInChapter}
             </span>
+
             <input
               type="range"
-              min={0}
-              max={100}
-              value={scrollPercent}
+              min={1}
+              max={totalPagesInChapter}
+              value={safePageIdx + 1}
               onChange={(e) => {
-                const pct = Number(e.target.value);
-                setScrollPercent(pct);
-                const el = pageBodyRef.current;
-                if (el) {
-                  el.scrollTop = ((el.scrollHeight - el.clientHeight) * pct) / 100;
-                }
+                const pg = Number(e.target.value) - 1;
+                handleTurnToPage(pg);
               }}
-              aria-label="Chapter Scroll Slider"
+              aria-label="Page Scrubber"
               className="flex-1 min-w-0 accent-[#0E4D34] cursor-pointer"
             />
+
             <span className={`text-[10px] font-mono font-bold ${t.accentText} whitespace-nowrap shrink-0`}>
-              {scrollPercent}% • Book {currentBookOverallPercent}%
+              {scrollPercent}%
             </span>
+
+            <button
+              onClick={handleNextPage}
+              aria-label="Next Page"
+              className={`p-1 rounded border ${t.border} ${t.surface} cursor-pointer shrink-0`}
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </footer>
       )}

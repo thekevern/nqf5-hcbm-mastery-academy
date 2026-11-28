@@ -5,27 +5,29 @@ interface BookOpeningSplashProps {
 }
 
 /**
- * 100% FULLSCREEN 3D BOOK-OPENING SPLASH SCREEN (2.5x Duration = 5,625ms):
- * The book itself fills 100% of the viewport (`fixed inset-0 w-screen h-dvh`).
- * - Closed Front Cover (0.0s – 0.9s): Clean embossed hardcover showing ONLY the Logo and the Name ("LOCUS").
- * - Opening Sweep (0.9s – 3.7s): The fullscreen front cover swings open 174° over 2,625ms across the entire screen,
- *   revealing the rest of the details ("OXFORD ACADEMIC CODEX • NQF LEVEL 5", "Higher Certificate in Business Management",
- *   and "10 MODULES • 228 LESSONS • 19 STANDALONE VOLUMES") printed inside the book when it opens.
- * - Dissolve into App (3.7s – 5.625s): The open inside title page holds so you can read it, then zooms/dissolves smoothly into the active screen.
+ * 3D BOOK-OPENING SPLASH SCREEN (5,625ms = 2.5x Duration):
+ * - Phase 1 ('FAR', 0ms – 90ms): The closed book starts back in the distance (`scale(0.32)`), showing ONLY the Logo and Name ("LOCUS").
+ * - Phase 2 ('APPROACHING', 90ms – 1,250ms): The closed book glides forward from the back (`scale(0.32) -> scale(0.76)`).
+ * - Phase 3 ('OPENING', 1,250ms – 4,150ms): As the book zooms in all the way to fill the full screen (`scale(0.76) -> scale(1.0)`),
+ *   the front cover swings open 174° from the left spine, fanning the vellum flyleaves and revealing the inside title page.
+ * - Phase 4 ('DISSOLVING', 4,150ms – 5,625ms): Smoothly zooms/dissolves into the active screen.
  */
 export const BookOpeningSplash: React.FC<BookOpeningSplashProps> = ({ onComplete }) => {
-  const [phase, setPhase] = useState<'CLOSED' | 'OPENING' | 'ZOOMING' | 'DONE'>('CLOSED');
+  const [phase, setPhase] = useState<
+    'FAR' | 'APPROACHING' | 'OPENING' | 'DISSOLVING' | 'DONE'
+  >('FAR');
 
   useEffect(() => {
-    // 2.5x the previous 2,250ms total duration = 5,625ms
-    const t1 = setTimeout(() => setPhase('OPENING'), 900);
-    const t2 = setTimeout(() => setPhase('ZOOMING'), 3950);
+    const t0 = setTimeout(() => setPhase('APPROACHING'), 70);
+    const t1 = setTimeout(() => setPhase('OPENING'), 1250);
+    const t2 = setTimeout(() => setPhase('DISSOLVING'), 4150);
     const t3 = setTimeout(() => {
       setPhase('DONE');
       onComplete();
     }, 5625);
 
     return () => {
+      clearTimeout(t0);
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
@@ -34,8 +36,25 @@ export const BookOpeningSplash: React.FC<BookOpeningSplashProps> = ({ onComplete
 
   if (phase === 'DONE') return null;
 
-  const isOpeningOrZooming = phase === 'OPENING' || phase === 'ZOOMING';
-  const isZooming = phase === 'ZOOMING';
+  const isOpeningOrDissolving = phase === 'OPENING' || phase === 'DISSOLVING';
+  const isDissolving = phase === 'DISSOLVING';
+
+  // Continuous forward zoom from the back -> full screen as it opens!
+  const containerScale =
+    phase === 'FAR'
+      ? 'scale(0.34)'
+      : phase === 'APPROACHING'
+      ? 'scale(0.76)'
+      : phase === 'OPENING'
+      ? 'scale(1)'
+      : 'scale(1.12)';
+
+  const containerTransition =
+    phase === 'APPROACHING'
+      ? 'transform 1180ms cubic-bezier(0.22, 0.8, 0.32, 1)'
+      : phase === 'OPENING'
+      ? 'transform 2650ms cubic-bezier(0.22, 0.85, 0.25, 1)'
+      : 'transform 1475ms cubic-bezier(0.55, 0.05, 0.25, 1)';
 
   return (
     <div
@@ -45,24 +64,24 @@ export const BookOpeningSplash: React.FC<BookOpeningSplashProps> = ({ onComplete
       }}
       style={{
         perspective: '2400px',
-        transition: 'opacity 1500ms cubic-bezier(0.22, 1, 0.36, 1)',
-        opacity: isZooming ? 0 : 1,
+        transition: 'opacity 1450ms cubic-bezier(0.22, 1, 0.36, 1)',
+        opacity: isDissolving ? 0 : 1,
       }}
-      className="fixed inset-0 z-50 w-screen h-dvh bg-[#071912] overflow-hidden select-none cursor-pointer"
+      className="fixed inset-0 z-50 w-screen h-dvh bg-[#071912] overflow-hidden select-none cursor-pointer flex items-center justify-center"
     >
-      {/* 100% FULLSCREEN 3D BOOK CONTAINER */}
+      {/* 3D BOOK CONTAINER (Comes in from the back, then opens as it zooms in to fill the full screen!) */}
       <div
         style={{
           transformStyle: 'preserve-3d',
-          transition: 'transform 1850ms cubic-bezier(0.55, 0.05, 0.25, 1)',
-          transform: isZooming ? 'scale(1.14)' : 'scale(1)',
+          transition: containerTransition,
+          transform: containerScale,
         }}
-        className="relative w-full h-full"
+        className="relative w-full h-full shadow-2xl"
       >
         {/* FULLSCREEN RIGHT-HAND OPEN VELLUM PAGE (Reveals all the details inside when the cover swings open!) */}
         <div
           style={{
-            opacity: isOpeningOrZooming ? 1 : 0,
+            opacity: isOpeningOrDissolving ? 1 : 0,
             transition: 'opacity 300ms ease-out 180ms',
           }}
           className="absolute inset-0 z-10 bg-[#F5F0E6] text-[#141816] p-6 sm:p-14 flex flex-col justify-between shadow-inner overflow-hidden border-l-[14px] border-[#C88A2B]"
@@ -120,17 +139,17 @@ export const BookOpeningSplash: React.FC<BookOpeningSplashProps> = ({ onComplete
           </div>
         </div>
 
-        {/* FULLSCREEN FANNING INNER FLYLEAF PAGE 1 (2.5x slower transition = 2,600ms) */}
+        {/* FULLSCREEN FANNING INNER FLYLEAF PAGE 1 */}
         <div
           style={{
             transformOrigin: 'left center',
             transformStyle: 'preserve-3d',
             backfaceVisibility: 'hidden',
             WebkitBackfaceVisibility: 'hidden',
-            opacity: isOpeningOrZooming ? 1 : 0,
+            opacity: isOpeningOrDissolving ? 1 : 0,
             transition:
               'transform 2600ms cubic-bezier(0.25, 0.72, 0.12, 1) 240ms, opacity 200ms ease-out 120ms',
-            transform: isOpeningOrZooming ? 'rotateY(-162deg)' : 'rotateY(0deg)',
+            transform: isOpeningOrDissolving ? 'rotateY(-162deg)' : 'rotateY(0deg)',
           }}
           className="absolute inset-0 z-20 bg-[#EFE8D8] border-l-[12px] border-[#C88A2B] p-8 sm:p-14 flex flex-col justify-between shadow-2xl pointer-events-none"
         >
@@ -143,22 +162,22 @@ export const BookOpeningSplash: React.FC<BookOpeningSplashProps> = ({ onComplete
           <div className="text-xs font-mono text-[#5C574E] text-center">EX LIBRIS • LOCUS</div>
         </div>
 
-        {/* FULLSCREEN FANNING INNER FLYLEAF PAGE 2 (2.5x slower transition = 2,450ms) */}
+        {/* FULLSCREEN FANNING INNER FLYLEAF PAGE 2 */}
         <div
           style={{
             transformOrigin: 'left center',
             transformStyle: 'preserve-3d',
             backfaceVisibility: 'hidden',
             WebkitBackfaceVisibility: 'hidden',
-            opacity: isOpeningOrZooming ? 1 : 0,
+            opacity: isOpeningOrDissolving ? 1 : 0,
             transition:
               'transform 2450ms cubic-bezier(0.25, 0.72, 0.12, 1) 120ms, opacity 200ms ease-out 80ms',
-            transform: isOpeningOrZooming ? 'rotateY(-168deg)' : 'rotateY(0deg)',
+            transform: isOpeningOrDissolving ? 'rotateY(-168deg)' : 'rotateY(0deg)',
           }}
           className="absolute inset-0 z-30 bg-[#F7F2E4] border-l-[12px] border-[#C88A2B] pointer-events-none shadow-xl"
         />
 
-        {/* 100% FULLSCREEN FRONT HARDCOVER — ONLY THE LOGO AND THE NAME ON THE COVER! */}
+        {/* FRONT HARDCOVER — ONLY THE LOGO AND THE NAME ON THE COVER! */}
         <div
           style={{
             transformOrigin: 'left center',
@@ -166,7 +185,7 @@ export const BookOpeningSplash: React.FC<BookOpeningSplashProps> = ({ onComplete
             backfaceVisibility: 'hidden',
             WebkitBackfaceVisibility: 'hidden',
             transition: 'transform 2625ms cubic-bezier(0.25, 0.72, 0.12, 1)',
-            transform: isOpeningOrZooming ? 'rotateY(-174deg)' : 'rotateY(0deg)',
+            transform: isOpeningOrDissolving ? 'rotateY(-174deg)' : 'rotateY(0deg)',
           }}
           className="absolute inset-0 z-40 bg-gradient-to-br from-[#0F3F2B] via-[#0B2D1F] to-[#071C13] border-l-[16px] border-y-4 border-r-4 border-[#C88A2B] shadow-2xl p-8 sm:p-16 flex flex-col items-center justify-center text-center"
         >

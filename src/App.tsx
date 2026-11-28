@@ -661,7 +661,7 @@ export default function App() {
       {/* =====================================================================
           PERSISTENT ICON-ONLY BURGER MENU BUTTON (Top-Right, Lowered Below Camera Bevel)
          ===================================================================== */}
-      <div className="fixed top-0 right-0 z-50 pr-3 sm:pr-5 safe-top-header pointer-events-none">
+      <div className="fixed top-0 right-0 z-[70] pr-3 sm:pr-5 safe-top-header pointer-events-none">
         <button
           onClick={() => setBurgerOpen((prev) => !prev)}
           aria-label="Open Navigation Menu"
@@ -677,51 +677,54 @@ export default function App() {
       </div>
 
       {/* =====================================================================
-          TOP-RIGHT BURGER NAVIGATION MENU (Real, Clean App Menu!)
+          TOP-RIGHT BURGER NAVIGATION MENU (Takes up ONLY 2/3 of the right screen!
+          Clicking anywhere on the left 1/3 outside backdrop collapses it immediately!)
          ===================================================================== */}
       {burgerOpen && (
         <div
           onClick={() => setBurgerOpen(false)}
-          className="fixed inset-0 z-50 bg-black/70 flex justify-end"
+          data-testid="burger-outside-backdrop"
+          className="fixed inset-0 z-[60] bg-black/55 flex justify-end cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-sm ${ui.cardBg} border-l ${ui.border} h-full flex flex-col overflow-hidden shadow-2xl ${ui.ink}`}
+            data-testid="burger-drawer-panel"
+            className={`w-2/3 max-w-xs ${ui.cardBg} border-l ${ui.border} h-full flex flex-col overflow-hidden shadow-2xl ${ui.ink} cursor-default`}
           >
-            <div className={`px-4 pb-3 pt-2 border-b ${ui.border} ${ui.canvasBg} flex items-center justify-between gap-2 shrink-0 safe-top-header`}>
-              <div className="flex items-center gap-2.5">
+            <div className={`px-3.5 pb-3 pt-2 border-b ${ui.border} ${ui.canvasBg} flex items-center justify-between gap-1.5 shrink-0 safe-top-header`}>
+              <div className="flex items-center gap-2 shrink-0">
                 <img
                   src="/icon.svg"
                   alt="LOCUS"
-                  className="w-6 h-6 rounded-md border border-[#C88A2B] bg-[#081711] p-0.5"
+                  className="w-6 h-6 rounded-md border border-[#C88A2B] bg-[#081711] p-0.5 shrink-0"
                 />
                 <span
                   style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                  className="text-base font-bold"
+                  className="text-sm font-bold whitespace-nowrap"
                 >
                   Menu
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5 mr-11">
+              <div className="flex items-center gap-1.5 mr-10 shrink-0">
                 <button
                   onClick={() =>
                     setAppearance((prev) =>
                       prev === 'EDITORIAL_PAPER' ? 'EXECUTIVE_CARBON' : 'EDITORIAL_PAPER'
                     )
                   }
-                  className={`px-2.5 py-1 rounded-lg ${ui.cardBg} border ${ui.border} text-[11px] font-semibold flex items-center gap-1 cursor-pointer`}
+                  className={`px-2 py-1 rounded-lg ${ui.cardBg} border ${ui.border} text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap`}
                   title="Toggle Light / Dark Mode"
                 >
                   {isCarbon ? (
                     <>
-                      <Sun className="w-3.5 h-3.5 text-[#E5A93C]" />
-                      <span>Light Mode</span>
+                      <Sun className="w-3.5 h-3.5 text-[#E5A93C] shrink-0" />
+                      <span>Light</span>
                     </>
                   ) : (
                     <>
-                      <Moon className="w-3.5 h-3.5 text-[#B8731A]" />
-                      <span>Dark Mode</span>
+                      <Moon className="w-3.5 h-3.5 text-[#B8731A] shrink-0" />
+                      <span>Dark</span>
                     </>
                   )}
                 </button>
