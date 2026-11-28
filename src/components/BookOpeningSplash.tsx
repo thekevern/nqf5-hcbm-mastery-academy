@@ -5,23 +5,25 @@ interface BookOpeningSplashProps {
 }
 
 /**
- * 100% FULLSCREEN 3D BOOK-OPENING SPLASH SCREEN:
+ * 100% FULLSCREEN 3D BOOK-OPENING SPLASH SCREEN (2.5x Duration = 5,625ms):
  * The book itself fills 100% of the viewport (`fixed inset-0 w-screen h-dvh`).
- * Phase 1 (0.0s – 0.35s): The fullscreen British Racing Green & Burnished Brass hardcover book sits closed across the whole screen.
- * Phase 2 (0.35s – 1.45s): The fullscreen front cover swings open 165° from the left spine across the entire screen,
- *                          fanning full-screen vellum pages before your eyes.
- * Phase 3 (1.45s – 2.25s): The open fullscreen vellum page zooms/dissolves seamlessly into the active app screen.
+ * - Closed Front Cover (0.0s – 0.9s): Clean embossed hardcover showing ONLY the Logo and the Name ("LOCUS").
+ * - Opening Sweep (0.9s – 3.7s): The fullscreen front cover swings open 174° over 2,625ms across the entire screen,
+ *   revealing the rest of the details ("OXFORD ACADEMIC CODEX • NQF LEVEL 5", "Higher Certificate in Business Management",
+ *   and "10 MODULES • 228 LESSONS • 19 STANDALONE VOLUMES") printed inside the book when it opens.
+ * - Dissolve into App (3.7s – 5.625s): The open inside title page holds so you can read it, then zooms/dissolves smoothly into the active screen.
  */
 export const BookOpeningSplash: React.FC<BookOpeningSplashProps> = ({ onComplete }) => {
   const [phase, setPhase] = useState<'CLOSED' | 'OPENING' | 'ZOOMING' | 'DONE'>('CLOSED');
 
   useEffect(() => {
-    const t1 = setTimeout(() => setPhase('OPENING'), 320);
-    const t2 = setTimeout(() => setPhase('ZOOMING'), 1450);
+    // 2.5x the previous 2,250ms total duration = 5,625ms
+    const t1 = setTimeout(() => setPhase('OPENING'), 900);
+    const t2 = setTimeout(() => setPhase('ZOOMING'), 3950);
     const t3 = setTimeout(() => {
       setPhase('DONE');
       onComplete();
-    }, 2250);
+    }, 5625);
 
     return () => {
       clearTimeout(t1);
@@ -42,8 +44,8 @@ export const BookOpeningSplash: React.FC<BookOpeningSplashProps> = ({ onComplete
         onComplete();
       }}
       style={{
-        perspective: '2200px',
-        transition: 'opacity 600ms cubic-bezier(0.22, 1, 0.36, 1)',
+        perspective: '2400px',
+        transition: 'opacity 1500ms cubic-bezier(0.22, 1, 0.36, 1)',
         opacity: isZooming ? 0 : 1,
       }}
       className="fixed inset-0 z-50 w-screen h-dvh bg-[#071912] overflow-hidden select-none cursor-pointer"
@@ -52,74 +54,85 @@ export const BookOpeningSplash: React.FC<BookOpeningSplashProps> = ({ onComplete
       <div
         style={{
           transformStyle: 'preserve-3d',
-          transition: 'transform 850ms cubic-bezier(0.55, 0.05, 0.25, 1)',
-          transform: isZooming ? 'scale(1.18)' : 'scale(1)',
+          transition: 'transform 1850ms cubic-bezier(0.55, 0.05, 0.25, 1)',
+          transform: isZooming ? 'scale(1.14)' : 'scale(1)',
         }}
         className="relative w-full h-full"
       >
-        {/* FULLSCREEN RIGHT-HAND OPEN VELLUM PAGE (Fills the Entire Screen Underneath the Cover!) */}
-        <div className="absolute inset-0 bg-[#F5F0E6] text-[#141816] p-6 sm:p-14 flex flex-col justify-between shadow-inner overflow-hidden border-l-[14px] border-[#C88A2B]">
+        {/* FULLSCREEN RIGHT-HAND OPEN VELLUM PAGE (Reveals all the details inside when the cover swings open!) */}
+        <div
+          style={{
+            opacity: isOpeningOrZooming ? 1 : 0,
+            transition: 'opacity 300ms ease-out 180ms',
+          }}
+          className="absolute inset-0 z-10 bg-[#F5F0E6] text-[#141816] p-6 sm:p-14 flex flex-col justify-between shadow-inner overflow-hidden border-l-[14px] border-[#C88A2B]"
+        >
           {/* Subtle Inner Editorial Frame */}
-          <div className="absolute inset-4 sm:inset-8 border border-[#D6CBB5] pointer-events-none" />
+          <div className="absolute inset-4 sm:inset-8 border-2 border-[#D6CBB5] pointer-events-none" />
+          <div className="absolute inset-6 sm:inset-10 border border-[#D6CBB5]/60 pointer-events-none" />
 
-          <div className="relative z-10 max-w-3xl mx-auto w-full space-y-5 pt-6 sm:pt-10">
-            <div className="flex items-center justify-between border-b-2 border-[#D6CBB5] pb-3">
+          {/* Top Header Inside the Book */}
+          <div className="relative z-10 max-w-3xl mx-auto w-full pt-4 sm:pt-6">
+            <div className="flex items-center justify-between border-b-2 border-[#C88A2B]/60 pb-3">
               <span className="text-xs sm:text-sm font-mono font-extrabold tracking-widest uppercase text-[#0E4D34]">
-                LOCUS • NQF LEVEL 5 CODEX
+                OXFORD ACADEMIC CODEX
               </span>
-              <span className="text-xs sm:text-sm font-mono font-bold text-[#B8731A]">
-                FOLIO I
+              <span className="text-xs sm:text-sm font-mono font-extrabold tracking-widest uppercase text-[#B8731A]">
+                NQF LEVEL 5
               </span>
+            </div>
+          </div>
+
+          {/* Center Title Plate Inside the Book */}
+          <div className="relative z-10 max-w-3xl mx-auto w-full my-auto space-y-6 text-center px-4">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0E4D34]/10 border border-[#0E4D34]/30 text-[#0E4D34] text-xs sm:text-sm font-mono font-bold uppercase tracking-widest">
+              LOCUS • FOLIO I
             </div>
 
             <h1
               style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-              className="text-2xl sm:text-5xl font-bold text-[#141816] leading-tight pt-2"
+              className="text-3xl sm:text-5xl font-bold text-[#141816] leading-tight"
             >
               Higher Certificate in Business Management
             </h1>
 
-            {/* Simulated Full-Screen Illuminated Editorial Columns */}
-            <div className="space-y-3 pt-4">
-              <div className="h-3 w-full rounded bg-[#141816]/15" />
-              <div className="h-3 w-11/12 rounded bg-[#141816]/15" />
-              <div className="h-3 w-4/5 rounded bg-[#141816]/15" />
-            </div>
+            <div className="w-24 h-0.5 bg-[#C88A2B] mx-auto" />
 
-            {/* Full-Width Plate Diagram on the Open Page */}
-            <div className="my-6 p-6 rounded-2xl bg-[#FFFDF9] border-2 border-[#C88A2B]/60 flex items-center justify-between shadow-sm">
+            {/* Illuminated Editorial Plate Inside the Open Book */}
+            <div className="max-w-xl mx-auto my-6 p-5 sm:p-6 rounded-2xl bg-[#FFFDF9] border-2 border-[#C88A2B]/65 flex items-center justify-between shadow-sm text-left">
               <div className="space-y-2.5 flex-1 pr-6">
-                <div className="h-3 w-2/3 rounded bg-[#0E4D34]/60" />
-                <div className="h-2.5 w-1/2 rounded bg-[#B8731A]/50" />
-                <div className="h-2.5 w-3/4 rounded bg-[#141816]/15" />
+                <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#0E4D34]">
+                  Complete Curriculum & Library
+                </div>
+                <div className="h-2.5 w-4/5 rounded bg-[#0E4D34]/55" />
+                <div className="h-2.5 w-3/5 rounded bg-[#B8731A]/50" />
+                <div className="h-2 w-11/12 rounded bg-[#141816]/15" />
               </div>
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#0E4D34] text-[#FFFDF8] font-serif text-xl sm:text-2xl font-bold flex items-center justify-center border-2 border-[#C88A2B] shrink-0">
                 XIX
               </div>
             </div>
-
-            <div className="space-y-3">
-              <div className="h-3 w-full rounded bg-[#141816]/15" />
-              <div className="h-3 w-10/12 rounded bg-[#141816]/15" />
-              <div className="h-3 w-3/4 rounded bg-[#141816]/15" />
-              <div className="h-3 w-5/6 rounded bg-[#141816]/15" />
-            </div>
           </div>
 
-          <div className="relative z-10 max-w-3xl mx-auto w-full text-xs font-mono text-center text-[#5C574E] border-t border-[#D6CBB5] pt-4 pb-2">
-            10 MODULES • 228 LESSONS • 19 VOLUMES
+          {/* Bottom Footer Inside the Book */}
+          <div className="relative z-10 max-w-3xl mx-auto w-full text-xs sm:text-sm font-mono font-bold tracking-wider text-center text-[#5C574E] border-t-2 border-[#C88A2B]/50 pt-4 pb-2">
+            10 MODULES • 228 LESSONS • 19 STANDALONE VOLUMES
           </div>
         </div>
 
-        {/* FULLSCREEN FANNING INNER PAGE 1 */}
+        {/* FULLSCREEN FANNING INNER FLYLEAF PAGE 1 (2.5x slower transition = 2,600ms) */}
         <div
           style={{
             transformOrigin: 'left center',
             transformStyle: 'preserve-3d',
-            transition: 'transform 1050ms cubic-bezier(0.32, 0.72, 0, 1) 90ms',
-            transform: isOpeningOrZooming ? 'rotateY(-155deg)' : 'rotateY(0deg)',
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            opacity: isOpeningOrZooming ? 1 : 0,
+            transition:
+              'transform 2600ms cubic-bezier(0.25, 0.72, 0.12, 1) 240ms, opacity 200ms ease-out 120ms',
+            transform: isOpeningOrZooming ? 'rotateY(-162deg)' : 'rotateY(0deg)',
           }}
-          className="absolute inset-0 bg-[#EFE8D8] border-l-[12px] border-[#C88A2B] p-8 sm:p-14 flex flex-col justify-between shadow-2xl pointer-events-none"
+          className="absolute inset-0 z-20 bg-[#EFE8D8] border-l-[12px] border-[#C88A2B] p-8 sm:p-14 flex flex-col justify-between shadow-2xl pointer-events-none"
         >
           <div className="max-w-3xl mx-auto w-full space-y-4 pt-12 opacity-65">
             <div className="h-4 w-1/2 rounded bg-[#0E4D34]/35" />
@@ -130,59 +143,52 @@ export const BookOpeningSplash: React.FC<BookOpeningSplashProps> = ({ onComplete
           <div className="text-xs font-mono text-[#5C574E] text-center">EX LIBRIS • LOCUS</div>
         </div>
 
-        {/* FULLSCREEN FANNING INNER PAGE 2 */}
+        {/* FULLSCREEN FANNING INNER FLYLEAF PAGE 2 (2.5x slower transition = 2,450ms) */}
         <div
           style={{
             transformOrigin: 'left center',
             transformStyle: 'preserve-3d',
-            transition: 'transform 980ms cubic-bezier(0.32, 0.72, 0, 1) 45ms',
-            transform: isOpeningOrZooming ? 'rotateY(-165deg)' : 'rotateY(0deg)',
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            opacity: isOpeningOrZooming ? 1 : 0,
+            transition:
+              'transform 2450ms cubic-bezier(0.25, 0.72, 0.12, 1) 120ms, opacity 200ms ease-out 80ms',
+            transform: isOpeningOrZooming ? 'rotateY(-168deg)' : 'rotateY(0deg)',
           }}
-          className="absolute inset-0 bg-[#F7F2E4] border-l-[12px] border-[#C88A2B] pointer-events-none shadow-xl"
+          className="absolute inset-0 z-30 bg-[#F7F2E4] border-l-[12px] border-[#C88A2B] pointer-events-none shadow-xl"
         />
 
-        {/* 100% FULLSCREEN FRONT HARDCOVER (Swings Open Across the Entire Screen!) */}
+        {/* 100% FULLSCREEN FRONT HARDCOVER — ONLY THE LOGO AND THE NAME ON THE COVER! */}
         <div
           style={{
             transformOrigin: 'left center',
             transformStyle: 'preserve-3d',
-            transition: 'transform 1050ms cubic-bezier(0.32, 0.72, 0, 1)',
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            transition: 'transform 2625ms cubic-bezier(0.25, 0.72, 0.12, 1)',
             transform: isOpeningOrZooming ? 'rotateY(-174deg)' : 'rotateY(0deg)',
           }}
-          className="absolute inset-0 bg-gradient-to-br from-[#0F3F2B] via-[#0B2D1F] to-[#071C13] border-l-[16px] border-y-4 border-r-4 border-[#C88A2B] shadow-2xl p-8 sm:p-16 flex flex-col items-center justify-between text-center"
+          className="absolute inset-0 z-40 bg-gradient-to-br from-[#0F3F2B] via-[#0B2D1F] to-[#071C13] border-l-[16px] border-y-4 border-r-4 border-[#C88A2B] shadow-2xl p-8 sm:p-16 flex flex-col items-center justify-center text-center"
         >
           {/* Outer Gold-Foil Embossed Cover Frame */}
-          <div className="absolute inset-5 sm:inset-10 border-2 border-[#C88A2B]/55 pointer-events-none" />
+          <div className="absolute inset-5 sm:inset-10 border-2 border-[#C88A2B]/60 pointer-events-none" />
           <div className="absolute inset-7 sm:inset-12 border border-[#C88A2B]/30 pointer-events-none" />
 
-          <div className="relative z-10 w-full max-w-2xl flex items-center justify-between text-xs sm:text-sm font-mono tracking-widest text-[#E0A84B] border-b border-[#C88A2B]/40 pb-4">
-            <span>OXFORD ACADEMIC CODEX</span>
-            <span>NQF LEVEL 5</span>
-          </div>
-
-          <div className="relative z-10 my-auto space-y-6 flex flex-col items-center">
-            <div className="p-4 sm:p-6 rounded-3xl bg-[#092218] border-2 border-[#C88A2B] shadow-2xl">
+          {/* Strictly the Logo and the Name on the Front Cover */}
+          <div className="relative z-10 flex flex-col items-center space-y-7">
+            <div className="p-5 sm:p-7 rounded-3xl bg-[#092218] border-2 border-[#C88A2B] shadow-2xl">
               <img
                 src="/icon.svg"
                 alt="LOCUS"
-                className="w-24 h-24 sm:w-32 sm:h-32 rounded-2xl object-contain"
+                className="w-28 h-28 sm:w-36 sm:h-36 rounded-2xl object-contain"
               />
             </div>
-            <div>
-              <div
-                style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                className="text-4xl sm:text-6xl font-bold tracking-widest text-[#FFFDF8]"
-              >
-                LOCUS
-              </div>
-              <div className="text-xs sm:text-base font-mono uppercase tracking-widest text-[#E0A84B] mt-2">
-                Higher Certificate in Business Management
-              </div>
+            <div
+              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+              className="text-5xl sm:text-7xl font-bold tracking-[0.22em] text-[#FFFDF8] pl-[0.22em]"
+            >
+              LOCUS
             </div>
-          </div>
-
-          <div className="relative z-10 w-full max-w-2xl text-xs sm:text-sm font-mono text-[#D5C9B1] border-t border-[#C88A2B]/40 pt-4">
-            10 MODULES • 228 LESSONS • 19 STANDALONE VOLUMES
           </div>
         </div>
       </div>

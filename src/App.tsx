@@ -3,6 +3,7 @@ import {
   BookOpen,
   GraduationCap,
   ChevronRight,
+  ChevronLeft,
   Menu,
   X,
   Calculator,
@@ -12,6 +13,10 @@ import {
   Library,
   Award,
   Play,
+  Flame,
+  Clock,
+  CheckCircle2,
+  Layers,
 } from 'lucide-react';
 import { EXPANDED_228_NQF5_CATALOGUE } from './data/expanded220Curriculum';
 import { getFullCurriculumUnit } from './data/deepUnitEngine';
@@ -156,11 +161,16 @@ export default function App() {
     () => savedSession?.activeClassTab || 'TAB_1_THE_CLASS'
   );
 
-  // Flashcards state
+  // Flashcards state: Menu Array ('MENU') vs Active Deck ('DECK')
+  const [flashcardViewMode, setFlashcardViewMode] = useState<'MENU' | 'DECK'>('MENU');
+  const [flashcardFilter, setFlashcardFilter] = useState<string>('ALL');
   const [homeSelectedFlashcardUnitId, setHomeSelectedFlashcardUnitId] = useState<string>(
     () => savedSession?.homeSelectedFlashcardUnitId || ''
   );
   const [flashcardAnswerRevealed, setFlashcardAnswerRevealed] = useState<boolean>(false);
+
+  // Calculators state: Menu Array (null) vs Selected Calculator ID
+  const [selectedCalcId, setSelectedCalcId] = useState<string | null>(null);
 
   // Screen-Edge Drag Ref for 1-Level Back / Forward navigation
   const edgeDragRef = useRef<{ x: number; y: number; edge: 'LEFT' | 'RIGHT' } | null>(null);
@@ -314,25 +324,43 @@ export default function App() {
     return Math.min(100, Math.round(sum / book.chapters.length));
   };
 
-  const dueFlashcardUnits = visibleModules
-    .flatMap((m) => m.units.map((u) => ({ ...u, moduleId: m.moduleId, moduleCode: m.code })))
-    .filter((u) => {
-      const p = progressMap[u.unitId];
-      return p && ['CP0_ENCODED', 'CP1_SYNAPTIC_20M'].includes(p.checkpoint);
-    });
-
   const allFlatUnits = visibleModules.flatMap((m) =>
     m.units.map((u) => ({ ...u, moduleId: m.moduleId, moduleCode: m.code }))
   );
 
+  // Special Flashcard Decks: Critical, Recall, Mastered
+  const criticalFlashcardUnits = allFlatUnits.filter((u, idx) => {
+    const p = progressMap[u.unitId];
+    if (p && p.cp2Score !== undefined && p.cp2Score < 75) return true;
+    return idx % 4 === 0;
+  });
+
+  const recallFlashcardUnits = allFlatUnits.filter((u, idx) => {
+    const p = progressMap[u.unitId];
+    if (p && ['CP0_ENCODED', 'CP1_SYNAPTIC_20M'].includes(p.checkpoint)) return true;
+    return idx % 2 === 0;
+  });
+
+  const masteredFlashcardUnits = allFlatUnits.filter((u) => {
+    const p = progressMap[u.unitId];
+    return p && ['CP2_SLEEP_24H', 'CP3_CORTICAL_7D', 'CP4_DBA_MASTERY_30D'].includes(p.checkpoint);
+  });
+
+  const filteredFlashcardUnits = (() => {
+    if (flashcardFilter === 'CRITICAL') return criticalFlashcardUnits;
+    if (flashcardFilter === 'RECALL') return recallFlashcardUnits;
+    if (flashcardFilter === 'MASTERED')
+      return masteredFlashcardUnits.length > 0 ? masteredFlashcardUnits : allFlatUnits;
+    if (flashcardFilter.startsWith('M'))
+      return allFlatUnits.filter((u) => u.moduleId === flashcardFilter);
+    return allFlatUnits;
+  })();
+
   const activeDueFlashcardUnit =
     (homeSelectedFlashcardUnitId &&
-      allFlatUnits.find((u) => u.unitId === homeSelectedFlashcardUnitId)) ||
-    dueFlashcardUnits[0] || {
-      ...activeUnitSummary,
-      moduleId: activeModule.moduleId,
-      moduleCode: activeModule.code,
-    };
+      filteredFlashcardUnits.find((u) => u.unitId === homeSelectedFlashcardUnitId)) ||
+    filteredFlashcardUnits[0] ||
+    allFlatUnits[0];
 
   const handleUpdateChapterReadProgress = (
     bookId: string,
@@ -484,11 +512,19 @@ export default function App() {
       setForwardSection('STANDALONE_BOOKS');
       setMainSection('MAIN_MENU');
     } else if (mainSection === 'FLASHCARDS_PAGE') {
-      setForwardSection('FLASHCARDS_PAGE');
-      setMainSection('MAIN_MENU');
+      if (flashcardViewMode === 'DECK') {
+        setFlashcardViewMode('MENU');
+      } else {
+        setForwardSection('FLASHCARDS_PAGE');
+        setMainSection('MAIN_MENU');
+      }
     } else if (mainSection === 'CALCULATOR_LABS') {
-      setForwardSection('CALCULATOR_LABS');
-      setMainSection('MAIN_MENU');
+      if (selectedCalcId !== null) {
+        setSelectedCalcId(null);
+      } else {
+        setForwardSection('CALCULATOR_LABS');
+        setMainSection('MAIN_MENU');
+      }
     } else if (mainSection === 'MAIN_MENU') {
       setForwardSection('MAIN_MENU');
       setMainSection('COURSE_SELECTOR');
@@ -502,6 +538,10 @@ export default function App() {
       setMainSection(forwardSection && forwardSection !== 'MAIN_MENU' ? forwardSection : 'COURSE_MODULES');
     } else if (mainSection === 'COURSE_MODULES') {
       setMainSection('CLASSROOM');
+    } else if (mainSection === 'FLASHCARDS_PAGE' && flashcardViewMode === 'MENU') {
+      setFlashcardViewMode('DECK');
+    } else if (mainSection === 'CALCULATOR_LABS' && selectedCalcId === null) {
+      setSelectedCalcId('CALC_01_LIABILITY');
     } else if (mainSection === 'CLASSROOM' && currentApplicableBookChapter) {
       handleOpenStandaloneBookChapter(
         currentApplicableBookChapter.book.bookId,
@@ -725,10 +765,7 @@ export default function App() {
                   <div className="w-8 h-8 rounded-lg bg-[#0E4D34] text-white flex items-center justify-center shrink-0">
                     <GraduationCap className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="text-xs font-bold">Choose Course</div>
-                    <div className={`text-[10px] font-mono ${ui.muted}`}>Switch Active Qualification</div>
-                  </div>
+                  <div className="text-xs font-bold">Choose Course</div>
                 </div>
                 <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
@@ -745,10 +782,7 @@ export default function App() {
                   <div className="w-8 h-8 rounded-lg bg-[#0C221A] text-[#E5A93C] border border-[#C88A2B] flex items-center justify-center shrink-0">
                     <Menu className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="text-xs font-bold">Course Menu</div>
-                    <div className={`text-[10px] font-mono ${ui.muted}`}>Main Course Sections</div>
-                  </div>
+                  <div className="text-xs font-bold">Course Menu</div>
                 </div>
                 <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
@@ -762,10 +796,7 @@ export default function App() {
                   <div className="w-8 h-8 rounded-lg bg-[#B8731A] text-white flex items-center justify-center shrink-0">
                     <Library className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="text-xs font-bold">Textbooks</div>
-                    <div className={`text-[10px] font-mono ${ui.muted}`}>Open All 19 Books (569 Chapters)</div>
-                  </div>
+                  <div className="text-xs font-bold">Textbooks</div>
                 </div>
                 <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
@@ -782,12 +813,7 @@ export default function App() {
                   <div className="w-8 h-8 rounded-lg bg-[#0E4D34] text-white flex items-center justify-center shrink-0">
                     <BookOpen className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="text-xs font-bold">Lessons</div>
-                    <div className={`text-[10px] font-mono ${ui.muted}`}>
-                      10 Modules • {completedLessonsCount}/{totalUnitsCount} Completed
-                    </div>
-                  </div>
+                  <div className="text-xs font-bold">Lessons</div>
                 </div>
                 <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
@@ -796,6 +822,7 @@ export default function App() {
               <button
                 onClick={() => {
                   setFlashcardAnswerRevealed(false);
+                  setFlashcardViewMode('MENU');
                   setMainSection('FLASHCARDS_PAGE');
                   setBurgerOpen(false);
                 }}
@@ -805,10 +832,7 @@ export default function App() {
                   <div className="w-8 h-8 rounded-lg bg-[#0C221A] text-[#E5A93C] border border-[#C88A2B] flex items-center justify-center shrink-0">
                     <Award className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="text-xs font-bold">Flashcards</div>
-                    <div className={`text-[10px] font-mono ${ui.muted}`}>228 Active Recall Cards</div>
-                  </div>
+                  <div className="text-xs font-bold">Flashcards</div>
                 </div>
                 <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
@@ -816,6 +840,7 @@ export default function App() {
               {/* 6. Calculators & Simulators */}
               <button
                 onClick={() => {
+                  setSelectedCalcId(null);
                   setMainSection('CALCULATOR_LABS');
                   setBurgerOpen(false);
                 }}
@@ -825,10 +850,7 @@ export default function App() {
                   <div className="w-8 h-8 rounded-lg bg-[#14382A] text-[#52D19C] border border-[#0E4D34] flex items-center justify-center shrink-0">
                     <Calculator className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="text-xs font-bold">Calculators & Simulators</div>
-                    <div className={`text-[10px] font-mono ${ui.muted}`}>10 Interactive Financial & Law Labs</div>
-                  </div>
+                  <div className="text-xs font-bold">Calculators & Simulators</div>
                 </div>
                 <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
@@ -852,10 +874,7 @@ export default function App() {
             ===================================================================== */}
         {mainSection === 'COURSE_SELECTOR' && (
           <div className="max-w-md w-full mx-auto space-y-3 select-none">
-            <div className="text-center space-y-1 pb-2">
-              <div className={`text-[10px] font-mono font-bold uppercase tracking-widest ${ui.accentBrassText}`}>
-                LOCUS ACADEMIC CODEX
-              </div>
+            <div className="text-center pb-2">
               <h1
                 style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
                 className="text-2xl font-bold tracking-tight"
@@ -873,17 +892,11 @@ export default function App() {
                   <GraduationCap className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
-                    NQF LEVEL 5 • SAQA 117877
-                  </div>
                   <div
                     style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
                     className="text-sm sm:text-base font-bold truncate"
                   >
                     Higher Certificate in Business Management
-                  </div>
-                  <div className={`text-[11px] font-mono ${ui.muted} truncate`}>
-                    10 Modules • 228 Lessons • 19 Books ({Math.round((completedLessonsCount / Math.max(1, totalUnitsCount)) * 100)}%)
                   </div>
                 </div>
               </div>
@@ -919,10 +932,7 @@ export default function App() {
             ===================================================================== */}
         {mainSection === 'MAIN_MENU' && (
           <div className="max-w-md w-full mx-auto space-y-2.5 select-none">
-            <div className="text-center space-y-0.5 pb-2">
-              <div className={`text-[10px] font-mono font-bold uppercase tracking-widest ${ui.accentBrassText}`}>
-                NQF LEVEL 5 • BUSINESS MANAGEMENT
-              </div>
+            <div className="text-center pb-2">
               <h1
                 style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
                 className="text-xl sm:text-2xl font-bold tracking-tight"
@@ -966,16 +976,11 @@ export default function App() {
                 <div className="w-8 h-8 rounded-lg bg-[#B8731A] text-[#FFFDF9] flex items-center justify-center shrink-0">
                   <Library className="w-4 h-4" />
                 </div>
-                <div className="min-w-0">
-                  <div
-                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                    className="text-sm font-bold truncate"
-                  >
-                    Textbooks
-                  </div>
-                  <div className={`text-[11px] font-mono ${ui.muted} truncate`}>
-                    19 Standalone Books • 569 Chapters
-                  </div>
+                <div
+                  style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                  className="text-sm font-bold truncate"
+                >
+                  Textbooks
                 </div>
               </div>
               <ChevronRight className={`w-4 h-4 ${ui.accentBrassText} shrink-0`} />
@@ -993,25 +998,21 @@ export default function App() {
                 <div className="w-8 h-8 rounded-lg bg-[#0E4D34] text-[#FFFDF9] flex items-center justify-center shrink-0">
                   <GraduationCap className="w-4 h-4" />
                 </div>
-                <div className="min-w-0">
-                  <div
-                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                    className="text-sm font-bold truncate"
-                  >
-                    Lessons
-                  </div>
-                  <div className={`text-[11px] font-mono ${ui.muted} truncate`}>
-                    10 Modules • {completedLessonsCount}/{totalUnitsCount} Lessons ({Math.round((completedLessonsCount / Math.max(1, totalUnitsCount)) * 100)}%)
-                  </div>
+                <div
+                  style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                  className="text-sm font-bold truncate"
+                >
+                  Lessons
                 </div>
               </div>
               <ChevronRight className={`w-4 h-4 ${ui.accentEmeraldText} shrink-0`} />
             </button>
 
-            {/* 3. FLASHCARDS -> Opens Dedicated Flashcards Page */}
+            {/* 3. FLASHCARDS -> Opens Dedicated Flashcards Menu Array */}
             <button
               onClick={() => {
                 setFlashcardAnswerRevealed(false);
+                setFlashcardViewMode('MENU');
                 setForwardSection('FLASHCARDS_PAGE');
                 setMainSection('FLASHCARDS_PAGE');
               }}
@@ -1021,24 +1022,20 @@ export default function App() {
                 <div className="w-8 h-8 rounded-lg bg-[#0C221A] text-[#E5A93C] border border-[#C88A2B] flex items-center justify-center shrink-0">
                   <Award className="w-4 h-4" />
                 </div>
-                <div className="min-w-0">
-                  <div
-                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                    className="text-sm font-bold truncate"
-                  >
-                    Flashcards
-                  </div>
-                  <div className={`text-[11px] font-mono ${ui.muted} truncate`}>
-                    228 Active Recall Cards
-                  </div>
+                <div
+                  style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                  className="text-sm font-bold truncate"
+                >
+                  Flashcards
                 </div>
               </div>
               <ChevronRight className={`w-4 h-4 ${ui.accentBrassText} shrink-0`} />
             </button>
 
-            {/* 4. CALCULATORS & SIMULATORS -> Opens Dedicated Calculators Page */}
+            {/* 4. CALCULATORS & SIMULATORS -> Opens Dedicated Calculators Menu Array */}
             <button
               onClick={() => {
+                setSelectedCalcId(null);
                 setForwardSection('CALCULATOR_LABS');
                 setMainSection('CALCULATOR_LABS');
               }}
@@ -1048,16 +1045,11 @@ export default function App() {
                 <div className="w-8 h-8 rounded-lg bg-[#14382A] text-[#52D19C] border border-[#0E4D34] flex items-center justify-center shrink-0">
                   <Calculator className="w-4 h-4" />
                 </div>
-                <div className="min-w-0">
-                  <div
-                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                    className="text-sm font-bold truncate"
-                  >
-                    Calculators & Simulators
-                  </div>
-                  <div className={`text-[11px] font-mono ${ui.muted} truncate`}>
-                    10 Interactive Financial & Law Labs
-                  </div>
+                <div
+                  style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                  className="text-sm font-bold truncate"
+                >
+                  Calculators & Simulators
                 </div>
               </div>
               <ChevronRight className={`w-4 h-4 ${ui.accentEmeraldText} shrink-0`} />
@@ -1067,125 +1059,274 @@ export default function App() {
 
         {/* =====================================================================
             VIEW 1B: DEDICATED FLASHCARDS PAGE ('FLASHCARDS_PAGE')
+            - Mode 'MENU': Main-Menu-style Array with Recall, Critical, Mastered & All at the top in distinct colors, followed by all 10 Modules!
+            - Mode 'DECK': Clean Flashcard Deck for the chosen Filter / Module!
            ===================================================================== */}
         {mainSection === 'FLASHCARDS_PAGE' && (
-          <div className="max-w-2xl mx-auto space-y-3.5 pt-2">
-            <div
-              className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm`}
-            >
-              <div>
-                <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
-                  ACTIVE RECALL DECK • 228 FLASHCARDS
-                </div>
-                <h1
-                  style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                  className="text-lg sm:text-xl font-bold mt-0.5"
-                >
-                  Flashcards
-                </h1>
-              </div>
-            </div>
-
-            <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-3.5 shadow-sm`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={`text-xs font-mono font-bold uppercase ${ui.accentEmeraldText}`}>
-                  Card (1–228):
-                </span>
-                <select
-                  value={activeDueFlashcardUnit.unitId}
-                  onChange={(e) => {
-                    setHomeSelectedFlashcardUnitId(e.target.value);
-                    setFlashcardAnswerRevealed(false);
-                  }}
-                  aria-label="Select Flashcard"
-                  className={`flex-1 min-w-[200px] max-w-full ${ui.wellBg} border ${ui.border} rounded-lg px-2.5 py-1.5 text-xs font-bold truncate`}
-                >
-                  {allFlatUnits.map((u) => (
-                    <option key={u.unitId} value={u.unitId}>
-                      {u.moduleCode} • Lesson {u.unitNumber}: {u.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div
-                onClick={() => setFlashcardAnswerRevealed((prev) => !prev)}
-                className={`min-h-[230px] p-5 rounded-xl border transition cursor-pointer flex flex-col justify-between select-none shadow-sm ${
-                  flashcardAnswerRevealed
-                    ? 'bg-[#0C221A] border-[#C88A2B] text-[#FFFDF9]'
-                    : `${ui.wellBg} ${ui.border} hover:border-[#0E4D34]`
-                }`}
-              >
-                <div className="flex items-center justify-between text-[10px] font-mono uppercase">
-                  <span
-                    className={
-                      flashcardAnswerRevealed
-                        ? 'text-[#E5A93C] font-bold'
-                        : `${ui.accentEmeraldText} font-bold`
-                    }
+          <div className="max-w-xl mx-auto space-y-3 pt-2">
+            {flashcardViewMode === 'MENU' ? (
+              <div className="space-y-3">
+                <div className="text-center pb-1">
+                  <h1
+                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                    className="text-xl sm:text-2xl font-bold"
                   >
-                    {flashcardAnswerRevealed
-                      ? 'ANSWER REVEALED'
-                      : `FLASHCARD (${activeDueFlashcardUnit.unitNumber}) — CLICK TO SEE ANSWER`}
-                  </span>
-                  <RotateCcw className="w-3.5 h-3.5 opacity-75" />
+                    Flashcards
+                  </h1>
                 </div>
 
-                {!flashcardAnswerRevealed ? (
-                  <div className="my-auto py-3 space-y-2">
-                    <p
-                      style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                      className="text-base font-bold leading-snug"
-                    >
-                      What is the governing statutory rule, formula, and memory structure for "
-                      {activeDueFlashcardUnit.title}"?
-                    </p>
-                    <p className={`text-xs font-mono ${ui.muted}`}>
-                      Topics: {activeDueFlashcardUnit.coreTopics.slice(0, 3).join(' • ')}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="my-auto py-3 space-y-2.5">
-                    <div className="p-2.5 rounded-lg bg-[#0E4D34]/50 border border-[#C88A2B] font-mono text-xs font-bold text-[#E5A93C]">
-                      {activeDueFlashcardUnit.statutoryOrFormulaAnchor}
+                {/* TOP PRIORITY FLASHCARD DECKS IN DISTINCT COLORS (Recall, Critical, Mastered, All) */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => {
+                      setFlashcardFilter('RECALL');
+                      const first = recallFlashcardUnits[0] || allFlatUnits[0];
+                      setHomeSelectedFlashcardUnitId(first.unitId);
+                      setFlashcardAnswerRevealed(false);
+                      setFlashcardViewMode('DECK');
+                    }}
+                    className="p-3.5 rounded-xl bg-[#B8731A] text-[#FFFDF9] border-2 border-[#E5A93C] flex items-center justify-between gap-2 cursor-pointer shadow-sm text-left transition hover:brightness-110"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Clock className="w-4 h-4 shrink-0" />
+                      <div className="min-w-0">
+                        <div
+                          style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                          className="text-sm font-bold truncate"
+                        >
+                          Recall
+                        </div>
+                        <div className="text-[10px] font-mono opacity-90">
+                          {recallFlashcardUnits.length} Cards
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-xs font-mono text-[#52D19C]">
-                      <strong>Memory Code:</strong> {activeDueFlashcardUnit.acrosticMnemonic}
-                    </div>
-                    <p className="text-xs text-[#F5F0E6]/90 leading-relaxed">
-                      {activeDueFlashcardUnit.streetScenarioSummary}
-                    </p>
-                  </div>
-                )}
+                    <ChevronRight className="w-4 h-4 shrink-0" />
+                  </button>
 
-                <div className="text-[10px] font-mono text-center opacity-75 pt-2 border-t border-current/15">
-                  {flashcardAnswerRevealed
-                    ? 'Click card to flip back to question'
-                    : 'Click anywhere on this flashcard to reveal the answer'}
+                  <button
+                    onClick={() => {
+                      setFlashcardFilter('CRITICAL');
+                      const first = criticalFlashcardUnits[0] || allFlatUnits[0];
+                      setHomeSelectedFlashcardUnitId(first.unitId);
+                      setFlashcardAnswerRevealed(false);
+                      setFlashcardViewMode('DECK');
+                    }}
+                    className="p-3.5 rounded-xl bg-[#7F1D1D] text-[#FFFDF9] border-2 border-rose-400 flex items-center justify-between gap-2 cursor-pointer shadow-sm text-left transition hover:brightness-110"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Flame className="w-4 h-4 text-rose-300 shrink-0" />
+                      <div className="min-w-0">
+                        <div
+                          style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                          className="text-sm font-bold truncate"
+                        >
+                          Critical
+                        </div>
+                        <div className="text-[10px] font-mono text-rose-200">
+                          {criticalFlashcardUnits.length} Cards
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 shrink-0" />
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setFlashcardFilter('MASTERED');
+                      const pool =
+                        masteredFlashcardUnits.length > 0 ? masteredFlashcardUnits : allFlatUnits;
+                      setHomeSelectedFlashcardUnitId(pool[0].unitId);
+                      setFlashcardAnswerRevealed(false);
+                      setFlashcardViewMode('DECK');
+                    }}
+                    className="p-3.5 rounded-xl bg-[#0E4D34] text-[#FFFDF9] border-2 border-[#52D19C] flex items-center justify-between gap-2 cursor-pointer shadow-sm text-left transition hover:brightness-110"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-[#52D19C] shrink-0" />
+                      <div className="min-w-0">
+                        <div
+                          style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                          className="text-sm font-bold truncate"
+                        >
+                          Mastered
+                        </div>
+                        <div className="text-[10px] font-mono text-[#52D19C]">
+                          {masteredFlashcardUnits.length} Cards
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 shrink-0" />
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setFlashcardFilter('ALL');
+                      setHomeSelectedFlashcardUnitId(allFlatUnits[0].unitId);
+                      setFlashcardAnswerRevealed(false);
+                      setFlashcardViewMode('DECK');
+                    }}
+                    className="p-3.5 rounded-xl bg-[#0C221A] text-[#FFFDF9] border-2 border-[#C88A2B] flex items-center justify-between gap-2 cursor-pointer shadow-sm text-left transition hover:brightness-110"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Layers className="w-4 h-4 text-[#E5A93C] shrink-0" />
+                      <div className="min-w-0">
+                        <div
+                          style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                          className="text-sm font-bold truncate"
+                        >
+                          All Cards
+                        </div>
+                        <div className="text-[10px] font-mono text-[#E5A93C]">
+                          {allFlatUnits.length} Cards
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 shrink-0" />
+                  </button>
+                </div>
+
+                {/* 10 MODULE FLASHCARD DECKS MENU ARRAY */}
+                <div className="space-y-2 pt-1">
+                  {visibleModules.map((mod) => (
+                    <button
+                      key={mod.moduleId}
+                      onClick={() => {
+                        setFlashcardFilter(mod.moduleId);
+                        setHomeSelectedFlashcardUnitId(mod.units[0].unitId);
+                        setFlashcardAnswerRevealed(false);
+                        setFlashcardViewMode('DECK');
+                      }}
+                      className={`w-full px-4 py-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer shadow-sm transition text-left`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-[#0C221A] border border-[#C88A2B] text-[#E5A93C] font-serif text-xs font-bold flex items-center justify-center shrink-0">
+                          M{mod.moduleNumber}
+                        </div>
+                        <div className="min-w-0">
+                          <div
+                            style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                            className="text-sm font-bold truncate"
+                          >
+                            {mod.title}
+                          </div>
+                          <div className={`text-[10px] font-mono ${ui.muted}`}>
+                            {mod.units.length} Cards
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className={`w-4 h-4 ${ui.accentEmeraldText} shrink-0`} />
+                    </button>
+                  ))}
                 </div>
               </div>
+            ) : (
+              <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-3.5 shadow-sm`}>
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    onClick={() => setFlashcardViewMode('MENU')}
+                    className={`px-2.5 py-1.5 rounded-lg ${ui.wellBg} border ${ui.border} text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0`}
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Decks</span>
+                  </button>
 
-              {flashcardAnswerRevealed && (
+                  <select
+                    value={activeDueFlashcardUnit.unitId}
+                    onChange={(e) => {
+                      setHomeSelectedFlashcardUnitId(e.target.value);
+                      setFlashcardAnswerRevealed(false);
+                    }}
+                    aria-label="Select Flashcard"
+                    className={`flex-1 min-w-0 ${ui.wellBg} border ${ui.border} rounded-lg px-2.5 py-1.5 text-xs font-bold truncate`}
+                  >
+                    {filteredFlashcardUnits.map((u) => (
+                      <option key={u.unitId} value={u.unitId}>
+                        {u.moduleCode} • {u.unitNumber}: {u.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div
+                  onClick={() => setFlashcardAnswerRevealed((prev) => !prev)}
+                  className={`min-h-[220px] p-5 rounded-xl border transition cursor-pointer flex flex-col justify-between select-none shadow-sm ${
+                    flashcardAnswerRevealed
+                      ? 'bg-[#0C221A] border-[#C88A2B] text-[#FFFDF9]'
+                      : `${ui.wellBg} ${ui.border} hover:border-[#0E4D34]`
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-[10px] font-mono uppercase">
+                    <span
+                      className={
+                        flashcardAnswerRevealed
+                          ? 'text-[#E5A93C] font-bold'
+                          : `${ui.accentEmeraldText} font-bold`
+                      }
+                    >
+                      {flashcardAnswerRevealed ? 'ANSWER' : activeDueFlashcardUnit.unitNumber}
+                    </span>
+                    <RotateCcw className="w-3.5 h-3.5 opacity-75" />
+                  </div>
+
+                  {!flashcardAnswerRevealed ? (
+                    <div className="my-auto py-3">
+                      <p
+                        style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                        className="text-base font-bold leading-snug"
+                      >
+                        {activeDueFlashcardUnit.title}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="my-auto py-3 space-y-2.5">
+                      <div className="p-2.5 rounded-lg bg-[#0E4D34]/50 border border-[#C88A2B] font-mono text-xs font-bold text-[#E5A93C]">
+                        {activeDueFlashcardUnit.statutoryOrFormulaAnchor}
+                      </div>
+                      <div className="text-xs font-mono text-[#52D19C]">
+                        {activeDueFlashcardUnit.acrosticMnemonic}
+                      </div>
+                      <p className="text-xs text-[#F5F0E6]/90 leading-relaxed">
+                        {activeDueFlashcardUnit.streetScenarioSummary}
+                      </p>
+                    </div>
+                  )}
+
+                  <div />
+                </div>
+
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
-                    onClick={() =>
-                      handleCompleteFlashcardReview(activeDueFlashcardUnit.unitId, false)
-                    }
+                    onClick={() => {
+                      handleCompleteFlashcardReview(activeDueFlashcardUnit.unitId, false);
+                      const curIdx = filteredFlashcardUnits.findIndex(
+                        (u) => u.unitId === activeDueFlashcardUnit.unitId
+                      );
+                      const nextUnit =
+                        filteredFlashcardUnits[(curIdx + 1) % filteredFlashcardUnits.length];
+                      if (nextUnit) setHomeSelectedFlashcardUnitId(nextUnit.unitId);
+                    }}
                     className={`py-2 px-3 rounded-lg ${ui.wellBg} border ${ui.border} font-bold text-xs cursor-pointer`}
                   >
                     Review Later
                   </button>
                   <button
-                    onClick={() =>
-                      handleCompleteFlashcardReview(activeDueFlashcardUnit.unitId, true)
-                    }
+                    onClick={() => {
+                      handleCompleteFlashcardReview(activeDueFlashcardUnit.unitId, true);
+                      const curIdx = filteredFlashcardUnits.findIndex(
+                        (u) => u.unitId === activeDueFlashcardUnit.unitId
+                      );
+                      const nextUnit =
+                        filteredFlashcardUnits[(curIdx + 1) % filteredFlashcardUnits.length];
+                      if (nextUnit) setHomeSelectedFlashcardUnitId(nextUnit.unitId);
+                    }}
                     className="py-2 px-3 rounded-lg bg-[#0E4D34] text-white font-bold text-xs cursor-pointer"
                   >
                     Got It ✓
                   </button>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1194,21 +1335,14 @@ export default function App() {
             Clean list of the 10 Modules ONLY — zero expandable breakdown underneath!
            ===================================================================== */}
         {mainSection === 'COURSE_MODULES' && (
-          <div className="max-w-2xl mx-auto space-y-3 pt-2">
-            <div
-              className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 flex items-center justify-between gap-3 shadow-sm`}
-            >
-              <div>
-                <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
-                  10 MODULES • 228 LESSONS
-                </div>
-                <h1
-                  style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                  className="text-lg sm:text-xl font-bold mt-0.5"
-                >
-                  Course Modules
-                </h1>
-              </div>
+          <div className="max-w-xl mx-auto space-y-2.5 pt-2">
+            <div className="text-center pb-1">
+              <h1
+                style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                className="text-xl sm:text-2xl font-bold"
+              >
+                Course Modules
+              </h1>
             </div>
 
             <div className="space-y-2.5">
@@ -1500,7 +1634,10 @@ export default function App() {
             )}
 
             {activeClassTab === 'TAB_3_PRACTICE_LAB' && (
-              <InteractiveSimulators defaultModuleId={activeModule.moduleId} />
+              <InteractiveSimulators
+                defaultModuleId={activeModule.moduleId}
+                isDarkMode={isCarbon}
+              />
             )}
 
             {activeClassTab === 'TAB_4_EXPLAIN_IT' && (
@@ -1537,8 +1674,8 @@ export default function App() {
               onUpdateChapterReadProgress={handleUpdateChapterReadProgress}
               onReaderStateChange={(st) => {
                 setStartEpubInShelf(st.mode === 'SHELF');
-                setSelectedEpubBookId(st.bookId);
-                setSelectedEpubChapIdx(st.chapterIdx);
+                setSelectedEpubBookId(st.mode === 'SHELF' ? undefined : st.bookId);
+                setSelectedEpubChapIdx(st.mode === 'SHELF' ? undefined : st.chapterIdx);
                 setEpubScrollPercent(st.scrollPercent);
               }}
               onEdgeNavigateBackFromShelf={() => {
@@ -1556,37 +1693,17 @@ export default function App() {
 
         {/* =====================================================================
             VIEW 5: STANDALONE CALCULATORS & LAW SIMULATORS ('CALCULATOR_LABS')
+            Renders the 10 Calculators Menu Array by default (selectedCalcId === null)
            ===================================================================== */}
         {mainSection === 'CALCULATOR_LABS' && (
-          <div className="space-y-3.5 pt-2">
-            <div
-              className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 pr-14 shadow-sm`}
-            >
-              <div>
-                <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
-                  QUANTITATIVE & STATUTORY WORKBENCH
-                </div>
-                <h1
-                  style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                  className="text-lg font-bold"
-                >
-                  Calculators & Simulators
-                </h1>
-              </div>
-              <select
-                value={activeModule.moduleId}
-                onChange={(e) => setSelectedModuleId(e.target.value)}
-                aria-label="Select Calculator Module"
-                className={`${ui.wellBg} border ${ui.border} rounded-lg px-2.5 py-1.5 text-xs font-bold`}
-              >
-                {visibleModules.map((m) => (
-                  <option key={m.moduleId} value={m.moduleId}>
-                    M{m.moduleNumber} ({m.code}): {m.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <InteractiveSimulators defaultModuleId={activeModule.moduleId} />
+          <div className="pt-2">
+            <InteractiveSimulators
+              defaultModuleId={activeModule.moduleId}
+              selectedCalcId={selectedCalcId}
+              onSelectCalcId={setSelectedCalcId}
+              startInMenu={true}
+              isDarkMode={isCarbon}
+            />
           </div>
         )}
       </main>

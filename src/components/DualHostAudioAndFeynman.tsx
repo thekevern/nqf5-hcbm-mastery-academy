@@ -207,9 +207,6 @@ export const DualHostAudioPlayer: React.FC<DualHostAudioPlayerProps> = ({ unitTi
             <Volume2 className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-mono font-bold uppercase text-[#E5A93C]">
-              Dual-Host Neural Audio Lecture & Running Word Highlight
-            </div>
             <div
               style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
               className="text-sm font-bold text-white"
@@ -449,17 +446,12 @@ export const FeynmanVoiceExaminer: React.FC<FeynmanVoiceExaminerProps> = ({
   return (
     <div className="bg-[#0C221A] border-2 border-[#C88A2B] rounded-2xl p-6 space-y-5 text-[#FFFDF9]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#285240] pb-4">
-        <div>
-          <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#C88A2B]/20 text-[#E5A93C] border border-[#C88A2B]/40">
-            SELF-EXPLANATION & CLARITY AUDIT
-          </span>
-          <h3
-            style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-            className="text-lg font-bold text-white mt-1"
-          >
-            Explain the Concept in Clear, Accessible Language
-          </h3>
-        </div>
+        <h3
+          style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+          className="text-lg font-bold text-white"
+        >
+          Explain It
+        </h3>
 
         <button
           onClick={handleToggleMic}
@@ -470,20 +462,20 @@ export const FeynmanVoiceExaminer: React.FC<FeynmanVoiceExaminerProps> = ({
           }`}
         >
           {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-          <span>{isListening ? 'Stop Dictation' : 'Speak Explanation (Mic)'}</span>
+          <span>{isListening ? 'Stop' : 'Dictate'}</span>
         </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="space-y-2">
           <label className="block text-xs font-bold text-[#E5A93C]">
-            1. First-Principles Explanation: {challenge.promptToApprentice}
+            1. {challenge.promptToApprentice}
           </label>
           <textarea
             value={explanationText}
             onChange={(e) => setExplanationText(e.target.value)}
             rows={4}
-            placeholder="Write a clear, structured explanation of what this concept is and how it works..."
+            placeholder="Your explanation..."
             className="w-full bg-[#081711] border border-[#285240] rounded-xl p-3 text-xs text-white focus:outline-none focus:border-[#C88A2B]"
           />
         </div>
@@ -496,7 +488,7 @@ export const FeynmanVoiceExaminer: React.FC<FeynmanVoiceExaminerProps> = ({
             value={whyText}
             onChange={(e) => setWhyText(e.target.value)}
             rows={4}
-            placeholder="Explain WHY this rule exists and what breaks if a manager ignores it..."
+            placeholder="Why this applies..."
             className="w-full bg-[#081711] border border-[#285240] rounded-xl p-3 text-xs text-white focus:outline-none focus:border-[#52D19C]"
           />
         </div>

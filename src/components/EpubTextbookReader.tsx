@@ -415,6 +415,10 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   }, [bookmarks]);
 
   useEffect(() => {
+    if (startInShelf) {
+      setMode('SHELF');
+      return;
+    }
     if (initialBookId) {
       setSelectedBookId(initialBookId);
       const cIdx = initialChapterIdx !== undefined ? initialChapterIdx : 1;
@@ -427,12 +431,46 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           el.scrollTop = ((el.scrollHeight - el.clientHeight) * initialScrollPercent) / 100;
         }
       }, 60);
-      return;
-    }
-    if (startInShelf) {
-      setMode('SHELF');
     }
   }, [initialBookId, initialChapterIdx, startInShelf]);
+
+  const handleStepBackFromBook = () => {
+    stopReadingAloudImmediate();
+    setLeftDrawerTab('CLOSED');
+    setActiveTopPanel('NONE');
+    setSelectionMenu(null);
+    setLastOpenedBookState({ bookId: selectedBookId, chapIdx: selectedChapIdx });
+    if (onReturnToCourseLesson) {
+      onReturnToCourseLesson();
+    } else {
+      setMode('SHELF');
+    }
+  };
+
+  const handleBookEdgePointerDown = (clientX: number, clientY: number) => {
+    const w = window.innerWidth || 390;
+    if (clientX > 52 && clientX < w - 52) {
+      edgeSwipeStartRef.current = null;
+      return;
+    }
+    edgeSwipeStartRef.current = { x: clientX, y: clientY };
+  };
+
+  const handleBookEdgePointerUp = (clientX: number, clientY: number) => {
+    if (!edgeSwipeStartRef.current) return;
+    const { x: startX, y: startY } = edgeSwipeStartRef.current;
+    edgeSwipeStartRef.current = null;
+    const dx = clientX - startX;
+    const dy = clientY - startY;
+    if (Math.abs(dx) < 16 || Math.abs(dx) < Math.abs(dy) * 0.85) return;
+
+    const w = window.innerWidth || 390;
+    if (startX <= 52 || dx > 0) {
+      handleStepBackFromBook();
+    } else if (startX >= w - 52 || dx < 0) {
+      handleNextChapter();
+    }
+  };
 
   // Persist live reader state (mode, book, chapter, scrollPercent) to parent App so reloading resumes where you left off
   useEffect(() => {
@@ -951,18 +989,13 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           className="fixed right-0 top-0 bottom-0 w-5 sm:w-7 z-30 select-none"
         />
 
-        <div className={`${shelfCard} border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm`}>
-          <div>
-            <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E5A93C]">
-              19 STANDALONE VOLUMES • 569 CHAPTERS
-            </div>
-            <h1
-              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-              className="text-xl font-bold mt-0.5"
-            >
-              Textbooks
-            </h1>
-          </div>
+        <div className="text-center pb-1">
+          <h1
+            style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+            className="text-xl sm:text-2xl font-bold"
+          >
+            Textbooks
+          </h1>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -1155,7 +1188,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           />
           {node.imageCaption && (
             <figcaption className={`px-4 py-2 text-xs ${t.muted} border-t ${t.border}`}>
-              {node.imageCaption} (Tap figure to zoom)
+              {node.imageCaption}
             </figcaption>
           )}
         </figure>
@@ -1259,6 +1292,16 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
   return (
     <div
+      onTouchStart={(e) => {
+        const touch = e.touches[0];
+        if (touch) handleBookEdgePointerDown(touch.clientX, touch.clientY);
+      }}
+      onTouchEnd={(e) => {
+        const touch = e.changedTouches[0];
+        if (touch) handleBookEdgePointerUp(touch.clientX, touch.clientY);
+      }}
+      onMouseDown={(e) => handleBookEdgePointerDown(e.clientX, e.clientY)}
+      onMouseUp={(e) => handleBookEdgePointerUp(e.clientX, e.clientY)}
       style={{
         filter: `brightness(${brightnessPercent}%) sepia(${warmthPercent}%)`,
       }}
@@ -1435,10 +1478,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <button
-              onClick={() => {
-                stopReadingAloudImmediate();
-                setMode('SHELF');
-              }}
+              onClick={() => handleStepBackFromBook()}
               className={`px-2.5 py-1.5 rounded-lg border ${t.border} ${t.surface} text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0`}
               title="All 19 Books"
             >
@@ -1858,9 +1898,17 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
          ===================================================================== */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
         {leftDrawerTab !== 'CLOSED' && (
-          <aside
-            className={`w-76 border-r ${t.border} ${t.surface} flex flex-col min-h-0 shrink-0 z-20 shadow-xl`}
-          >
+          <>
+            {/* Tap-outside backdrop to collapse the Chapter Menu whenever user taps outside it! */}
+            <div
+              onClick={() => setLeftDrawerTab('CLOSED')}
+              data-testid="chapter-menu-backdrop"
+              className="fixed inset-0 z-10 bg-black/25 cursor-pointer"
+            />
+            <aside
+              onClick={(e) => e.stopPropagation()}
+              className={`w-76 border-r ${t.border} ${t.surface} flex flex-col min-h-0 shrink-0 z-20 shadow-xl relative`}
+            >
             <div className="p-2 border-b border-current/10 grid grid-cols-4 gap-1 text-[11px] font-bold">
               <button
                 onClick={() => setLeftDrawerTab('CHAPTERS')}
@@ -1924,9 +1972,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
               {leftDrawerTab === 'BOOKMARKS' &&
                 (bookmarks.filter((b) => b.bookId === currentBook.bookId).length === 0 ? (
-                  <p className="text-xs opacity-70 p-2">
-                    No bookmarks yet. Tap the Bookmark ribbon icon in the top bar to save any chapter.
-                  </p>
+                  <p className="text-xs opacity-70 p-2">No bookmarks.</p>
                 ) : (
                   bookmarks
                     .filter((b) => b.bookId === currentBook.bookId)
@@ -1970,10 +2016,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                     </button>
                   </div>
                   {highlights.filter((h) => h.bookId === currentBook.bookId).length === 0 ? (
-                    <p className="text-xs opacity-70 p-2">
-                      Select/highlight any text on the page with your finger or mouse to highlight
-                      or add a note.
-                    </p>
+                    <p className="text-xs opacity-70 p-2">No notes.</p>
                   ) : (
                     highlights
                       .filter((h) => h.bookId === currentBook.bookId)
@@ -2034,6 +2077,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               )}
             </div>
           </aside>
+          </>
         )}
 
         {/* DEDICATED LEFT SCREEN-EDGE GESTURE STRIP (Drag left edge -> Goes 1 Level Back to Textbooks Shelf or Classroom!) */}
@@ -2046,13 +2090,8 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             const touch = e.changedTouches[0];
             if (touch && edgeSwipeStartRef.current) {
               const dx = touch.clientX - edgeSwipeStartRef.current.x;
-              if (Math.abs(dx) >= 18) {
-                stopReadingAloudImmediate();
-                if (onReturnToCourseLesson) {
-                  onReturnToCourseLesson();
-                } else {
-                  setMode('SHELF');
-                }
+              if (Math.abs(dx) >= 16) {
+                handleStepBackFromBook();
               }
               edgeSwipeStartRef.current = null;
             }
@@ -2064,12 +2103,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             if (edgeSwipeStartRef.current) {
               const dx = e.clientX - edgeSwipeStartRef.current.x;
               if (Math.abs(dx) >= 10) {
-                stopReadingAloudImmediate();
-                if (onReturnToCourseLesson) {
-                  onReturnToCourseLesson();
-                } else {
-                  setMode('SHELF');
-                }
+                handleStepBackFromBook();
               }
               edgeSwipeStartRef.current = null;
             }
@@ -2082,6 +2116,10 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
         <div
           ref={pageBodyRef}
           onScroll={handleBodyScroll}
+          onClick={() => {
+            if (leftDrawerTab !== 'CLOSED') setLeftDrawerTab('CLOSED');
+            if (activeTopPanel !== 'NONE') setActiveTopPanel('NONE');
+          }}
           onMouseUp={handleCheckTextSelection}
           onTouchEnd={() => setTimeout(handleCheckTextSelection, 60)}
           style={{
