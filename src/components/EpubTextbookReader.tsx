@@ -204,6 +204,7 @@ interface EpubTextbookReaderProps {
   initialModuleId?: string;
   initialBookId?: string;
   initialChapterIdx?: number;
+  initialScrollPercent?: number;
   startInShelf?: boolean;
   isDarkMode?: boolean;
   returnLessonTitle?: string;
@@ -212,6 +213,14 @@ interface EpubTextbookReaderProps {
   onStepApplicableChapter?: (newIdx: number) => void;
   chapterReadProgressMap?: Record<string, number>;
   onUpdateChapterReadProgress?: (bookId: string, chapIdx: number, percent: number) => void;
+  onReaderStateChange?: (state: {
+    mode: 'SHELF' | 'BOOK';
+    bookId: string;
+    chapterIdx: number;
+    scrollPercent: number;
+  }) => void;
+  onEdgeNavigateBackFromShelf?: () => void;
+  onEdgeNavigateForwardFromShelf?: () => void;
   onReturnToCourseLesson?: () => void;
   onExitReaderToMainMenu?: () => void;
   onOpenLessonInClassroom?: (moduleId: string, unitId: string) => void;
@@ -221,10 +230,15 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   initialModuleId = 'M01',
   initialBookId,
   initialChapterIdx,
+  initialScrollPercent = 0,
   startInShelf = false,
   isDarkMode = false,
   chapterReadProgressMap = {},
   onUpdateChapterReadProgress,
+  onReaderStateChange,
+  onEdgeNavigateBackFromShelf,
+  onEdgeNavigateForwardFromShelf,
+  onReturnToCourseLesson,
 }) => {
   const [mode, setMode] = useState<'SHELF' | 'BOOK'>(() =>
     startInShelf && !initialBookId ? 'SHELF' : 'BOOK'
@@ -243,8 +257,17 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     return 1;
   });
 
-  // Smooth Vertical Scroll Percentage (0..100%)
-  const [scrollPercent, setScrollPercent] = useState<number>(0);
+  // Smooth Vertical Scroll Percentage (0..100%) — Restores saved scroll position!
+  const [scrollPercent, setScrollPercent] = useState<number>(initialScrollPercent);
+  // Remembers last opened book & chapter so right-edge forward drag from Shelf returns 1 level forward to the open book!
+  const [lastOpenedBookState, setLastOpenedBookState] = useState<{
+    bookId: string;
+    chapIdx: number;
+  } | null>(() =>
+    initialBookId
+      ? { bookId: initialBookId, chapIdx: initialChapterIdx !== undefined ? initialChapterIdx : 1 }
+      : null
+  );
 
   // Full Apple Books / Moon+ Reader Pro Preferences (Syncs with Dark Mode if toggled)
   const [theme, setTheme] = useState<ReaderTheme>(() => (isDarkMode ? 'NIGHT' : 'SEPIA'));
@@ -394,16 +417,34 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
   useEffect(() => {
     if (initialBookId) {
       setSelectedBookId(initialBookId);
-      setSelectedChapIdx(initialChapterIdx !== undefined ? initialChapterIdx : 1);
-      setScrollPercent(0);
+      const cIdx = initialChapterIdx !== undefined ? initialChapterIdx : 1;
+      setSelectedChapIdx(cIdx);
+      setLastOpenedBookState({ bookId: initialBookId, chapIdx: cIdx });
       setMode('BOOK');
-      if (pageBodyRef.current) pageBodyRef.current.scrollTop = 0;
+      setTimeout(() => {
+        const el = pageBodyRef.current;
+        if (el && initialScrollPercent > 0) {
+          el.scrollTop = ((el.scrollHeight - el.clientHeight) * initialScrollPercent) / 100;
+        }
+      }, 60);
       return;
     }
     if (startInShelf) {
       setMode('SHELF');
     }
   }, [initialBookId, initialChapterIdx, startInShelf]);
+
+  // Persist live reader state (mode, book, chapter, scrollPercent) to parent App so reloading resumes where you left off
+  useEffect(() => {
+    if (onReaderStateChange) {
+      onReaderStateChange({
+        mode,
+        bookId: selectedBookId,
+        chapterIdx: selectedChapIdx,
+        scrollPercent,
+      });
+    }
+  }, [mode, selectedBookId, selectedChapIdx, scrollPercent]);
 
   const currentBook: ExtractedLibraryBook =
     COMPLETE_19_LIBRARY_BOOKS_VAULT.find((b) => b.bookId === selectedBookId) ||
@@ -460,7 +501,9 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     const b =
       COMPLETE_19_LIBRARY_BOOKS_VAULT.find((item) => item.bookId === bookId) ||
       COMPLETE_19_LIBRARY_BOOKS_VAULT[0];
-    setSelectedChapIdx(chapIdx !== undefined ? chapIdx : b.chapters.length > 1 ? 1 : 0);
+    const targetChap = chapIdx !== undefined ? chapIdx : b.chapters.length > 1 ? 1 : 0;
+    setSelectedChapIdx(targetChap);
+    setLastOpenedBookState({ bookId, chapIdx: targetChap });
     setScrollPercent(0);
     setLeftDrawerTab('CLOSED');
     setActiveTopPanel('NONE');
@@ -831,7 +874,83 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     const shelfAccent = isDarkMode ? 'text-[#52D19C]' : 'text-[#0E4D34]';
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-4 relative">
+        {/* Left Screen-Edge Gesture Strip on Shelf -> Goes 1 Level Back (Course Menu) */}
+        <div
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            if (touch) edgeSwipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(e) => {
+            const touch = e.changedTouches[0];
+            if (touch && edgeSwipeStartRef.current) {
+              const dx = touch.clientX - edgeSwipeStartRef.current.x;
+              if (Math.abs(dx) >= 18 && onEdgeNavigateBackFromShelf) {
+                onEdgeNavigateBackFromShelf();
+              }
+              edgeSwipeStartRef.current = null;
+            }
+          }}
+          onMouseDown={(e) => {
+            edgeSwipeStartRef.current = { x: e.clientX, y: e.clientY };
+          }}
+          onMouseUp={(e) => {
+            if (edgeSwipeStartRef.current) {
+              const dx = e.clientX - edgeSwipeStartRef.current.x;
+              if (Math.abs(dx) >= 10 && onEdgeNavigateBackFromShelf) {
+                onEdgeNavigateBackFromShelf();
+              }
+              edgeSwipeStartRef.current = null;
+            }
+          }}
+          title="Drag left edge to go one level back"
+          className="fixed left-0 top-0 bottom-0 w-5 sm:w-7 z-30 select-none"
+        />
+
+        {/* Right Screen-Edge Gesture Strip on Shelf -> Goes 1 Level Forward (Re-opens last opened Book!) */}
+        <div
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            if (touch) edgeSwipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(e) => {
+            const touch = e.changedTouches[0];
+            if (touch && edgeSwipeStartRef.current) {
+              const dx = touch.clientX - edgeSwipeStartRef.current.x;
+              if (Math.abs(dx) >= 18) {
+                if (lastOpenedBookState) {
+                  handleOpenStandaloneBook(lastOpenedBookState.bookId, lastOpenedBookState.chapIdx);
+                } else if (onEdgeNavigateForwardFromShelf) {
+                  onEdgeNavigateForwardFromShelf();
+                } else {
+                  handleOpenStandaloneBook(selectedBookId, selectedChapIdx);
+                }
+              }
+              edgeSwipeStartRef.current = null;
+            }
+          }}
+          onMouseDown={(e) => {
+            edgeSwipeStartRef.current = { x: e.clientX, y: e.clientY };
+          }}
+          onMouseUp={(e) => {
+            if (edgeSwipeStartRef.current) {
+              const dx = e.clientX - edgeSwipeStartRef.current.x;
+              if (Math.abs(dx) >= 10) {
+                if (lastOpenedBookState) {
+                  handleOpenStandaloneBook(lastOpenedBookState.bookId, lastOpenedBookState.chapIdx);
+                } else if (onEdgeNavigateForwardFromShelf) {
+                  onEdgeNavigateForwardFromShelf();
+                } else {
+                  handleOpenStandaloneBook(selectedBookId, selectedChapIdx);
+                }
+              }
+              edgeSwipeStartRef.current = null;
+            }
+          }}
+          title="Drag right edge to go one level forward"
+          className="fixed right-0 top-0 bottom-0 w-5 sm:w-7 z-30 select-none"
+        />
+
         <div className={`${shelfCard} border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm`}>
           <div>
             <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E5A93C]">
@@ -1917,7 +2036,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           </aside>
         )}
 
-        {/* DEDICATED LEFT SCREEN-EDGE GESTURE STRIP (Drag on the left edge for Previous Chapter) */}
+        {/* DEDICATED LEFT SCREEN-EDGE GESTURE STRIP (Drag left edge -> Goes 1 Level Back to Textbooks Shelf or Classroom!) */}
         <div
           onTouchStart={(e) => {
             const touch = e.touches[0];
@@ -1927,7 +2046,14 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             const touch = e.changedTouches[0];
             if (touch && edgeSwipeStartRef.current) {
               const dx = touch.clientX - edgeSwipeStartRef.current.x;
-              if (Math.abs(dx) >= 18) handlePrevChapter();
+              if (Math.abs(dx) >= 18) {
+                stopReadingAloudImmediate();
+                if (onReturnToCourseLesson) {
+                  onReturnToCourseLesson();
+                } else {
+                  setMode('SHELF');
+                }
+              }
               edgeSwipeStartRef.current = null;
             }
           }}
@@ -1937,11 +2063,18 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
           onMouseUp={(e) => {
             if (edgeSwipeStartRef.current) {
               const dx = e.clientX - edgeSwipeStartRef.current.x;
-              if (Math.abs(dx) >= 10) handlePrevChapter();
+              if (Math.abs(dx) >= 10) {
+                stopReadingAloudImmediate();
+                if (onReturnToCourseLesson) {
+                  onReturnToCourseLesson();
+                } else {
+                  setMode('SHELF');
+                }
+              }
               edgeSwipeStartRef.current = null;
             }
           }}
-          title="Drag edge for Previous Chapter"
+          title="Drag left edge to go one level back"
           className="w-5 sm:w-7 shrink-0 h-full z-10 select-none"
         />
 

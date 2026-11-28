@@ -1,10 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
-  CheckCircle2,
   GraduationCap,
   ChevronRight,
-  ChevronDown,
   Menu,
   X,
   Calculator,
@@ -13,6 +11,7 @@ import {
   Moon,
   Library,
   Award,
+  Play,
 } from 'lucide-react';
 import { EXPANDED_228_NQF5_CATALOGUE } from './data/expanded220Curriculum';
 import { getFullCurriculumUnit } from './data/deepUnitEngine';
@@ -36,6 +35,7 @@ import { BookOpeningSplash } from './components/BookOpeningSplash';
 const STORAGE_KEY_PROGRESS = 'nqf5_hcbm_consolidation_progress_v3';
 const STORAGE_KEY_BOOK_CHAPTER_PROGRESS = 'nqf5_hcbm_book_chapter_progress_v7';
 const STORAGE_KEY_EDITORIAL_THEME = 'nqf5_hcbm_editorial_theme_v9';
+const STORAGE_KEY_LAST_SESSION = 'nqf5_hcbm_last_session_state_v18';
 
 type MainSectionId =
   | 'COURSE_SELECTOR'
@@ -53,6 +53,30 @@ type ClassTabId =
   | 'TAB_4_EXPLAIN_IT';
 
 type EditorialAppearance = 'EDITORIAL_PAPER' | 'EXECUTIVE_CARBON';
+
+interface SavedSessionSnapshot {
+  mainSection: MainSectionId;
+  selectedModuleId: string;
+  selectedUnitId: string;
+  activeClassTab: ClassTabId;
+  selectedEpubBookId?: string;
+  selectedEpubChapIdx?: number;
+  epubScrollPercent?: number;
+  startEpubInShelf: boolean;
+  cameFromCourseLesson: boolean;
+  homeSelectedFlashcardUnitId: string;
+  windowScrollY: number;
+  forwardSection?: MainSectionId;
+}
+
+function loadSavedSession(): SavedSessionSnapshot | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_LAST_SESSION);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 function getApplicableBookChapters(
   moduleId: string,
@@ -77,8 +101,19 @@ function getApplicableBookChapters(
 }
 
 export default function App() {
+  const savedSession = useRef<SavedSessionSnapshot | null>(loadSavedSession()).current;
+
   const [showSplash, setShowSplash] = useState<boolean>(true);
-  const [mainSection, setMainSection] = useState<MainSectionId>('COURSE_SELECTOR');
+
+  // Restores the exact section where you stopped (or starts at COURSE_SELECTOR on a fresh install)
+  const [mainSection, setMainSection] = useState<MainSectionId>(
+    () => savedSession?.mainSection || 'COURSE_SELECTOR'
+  );
+  // Tracks the child level you stepped back from so dragging the right edge goes 1 level forward!
+  const [forwardSection, setForwardSection] = useState<MainSectionId | undefined>(
+    () => savedSession?.forwardSection
+  );
+
   const [appearance, setAppearance] = useState<EditorialAppearance>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_EDITORIAL_THEME);
@@ -88,31 +123,47 @@ export default function App() {
     }
   });
 
-  const [selectedModuleId, setSelectedModuleId] = useState<string>('M01');
-  const [selectedUnitId, setSelectedUnitId] = useState<string>('M01_U01_A');
+  const [selectedModuleId, setSelectedModuleId] = useState<string>(
+    () => savedSession?.selectedModuleId || 'M01'
+  );
+  const [selectedUnitId, setSelectedUnitId] = useState<string>(
+    () => savedSession?.selectedUnitId || 'M01_U01_A'
+  );
 
   const [activeApplicableBookIdx, setActiveApplicableBookIdx] = useState<number>(0);
 
-  // Standalone Book Reader state
-  const [selectedEpubBookId, setSelectedEpubBookId] = useState<string | undefined>(undefined);
-  const [selectedEpubChapIdx, setSelectedEpubChapIdx] = useState<number | undefined>(undefined);
-  const [startEpubInShelf, setStartEpubInShelf] = useState<boolean>(true);
-  const [cameFromCourseLesson, setCameFromCourseLesson] = useState<boolean>(false);
+  // Standalone Book Reader state (Restored from where you left off!)
+  const [selectedEpubBookId, setSelectedEpubBookId] = useState<string | undefined>(
+    () => savedSession?.selectedEpubBookId
+  );
+  const [selectedEpubChapIdx, setSelectedEpubChapIdx] = useState<number | undefined>(
+    () => savedSession?.selectedEpubChapIdx
+  );
+  const [epubScrollPercent, setEpubScrollPercent] = useState<number>(
+    () => savedSession?.epubScrollPercent || 0
+  );
+  const [startEpubInShelf, setStartEpubInShelf] = useState<boolean>(
+    () => savedSession?.startEpubInShelf ?? true
+  );
+  const [cameFromCourseLesson, setCameFromCourseLesson] = useState<boolean>(
+    () => savedSession?.cameFromCourseLesson ?? false
+  );
 
-  // Persistent Top-Right Burger Menu (Icon-Only — <= 3 clicks to anywhere!)
+  // Persistent Top-Right Burger Menu
   const [burgerOpen, setBurgerOpen] = useState<boolean>(false);
-  const [burgerCategory, setBurgerCategory] = useState<'MODULES' | 'BOOKS'>('MODULES');
-  const [burgerExpandedId, setBurgerExpandedId] = useState<string>('M01');
 
-  const [expandedModuleListId, setExpandedModuleListId] = useState<string>('M01');
-  const [activeClassTab, setActiveClassTab] = useState<ClassTabId>('TAB_1_THE_CLASS');
+  const [activeClassTab, setActiveClassTab] = useState<ClassTabId>(
+    () => savedSession?.activeClassTab || 'TAB_1_THE_CLASS'
+  );
 
   // Flashcards state
-  const [homeSelectedFlashcardUnitId, setHomeSelectedFlashcardUnitId] = useState<string>('');
+  const [homeSelectedFlashcardUnitId, setHomeSelectedFlashcardUnitId] = useState<string>(
+    () => savedSession?.homeSelectedFlashcardUnitId || ''
+  );
   const [flashcardAnswerRevealed, setFlashcardAnswerRevealed] = useState<boolean>(false);
 
-  // Screen-Edge Drag Ref for Forward/Backward navigation
-  const edgeDragRef = useRef<{ x: number; y: number; edge: 'LEFT' | 'RIGHT' | 'MIDDLE' } | null>(null);
+  // Screen-Edge Drag Ref for 1-Level Back / Forward navigation
+  const edgeDragRef = useRef<{ x: number; y: number; edge: 'LEFT' | 'RIGHT' } | null>(null);
 
   const [progressMap, setProgressMap] = useState<Record<string, UnitConsolidationProgress>>(() => {
     try {
@@ -150,6 +201,64 @@ export default function App() {
     document.body.style.backgroundColor =
       appearance === 'EXECUTIVE_CARBON' ? '#111715' : '#F5F0E6';
   }, [appearance]);
+
+  // Continuously save exact session state so the app always remembers where you stopped
+  useEffect(() => {
+    const snap: SavedSessionSnapshot = {
+      mainSection,
+      selectedModuleId,
+      selectedUnitId,
+      activeClassTab,
+      selectedEpubBookId,
+      selectedEpubChapIdx,
+      epubScrollPercent,
+      startEpubInShelf,
+      cameFromCourseLesson,
+      homeSelectedFlashcardUnitId,
+      windowScrollY: window.scrollY || 0,
+      forwardSection,
+    };
+    localStorage.setItem(STORAGE_KEY_LAST_SESSION, JSON.stringify(snap));
+  }, [
+    mainSection,
+    selectedModuleId,
+    selectedUnitId,
+    activeClassTab,
+    selectedEpubBookId,
+    selectedEpubChapIdx,
+    epubScrollPercent,
+    startEpubInShelf,
+    cameFromCourseLesson,
+    homeSelectedFlashcardUnitId,
+    forwardSection,
+  ]);
+
+  // Also save window scroll position on scroll so lesson scroll position is remembered
+  useEffect(() => {
+    const onScroll = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_LAST_SESSION);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          parsed.windowScrollY = window.scrollY || 0;
+          localStorage.setItem(STORAGE_KEY_LAST_SESSION, JSON.stringify(parsed));
+        }
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Restore saved window scroll Y once splash finishes
+  useEffect(() => {
+    if (!showSplash && savedSession?.windowScrollY) {
+      setTimeout(() => {
+        window.scrollTo({ top: savedSession.windowScrollY, behavior: 'auto' });
+      }, 40);
+    }
+  }, [showSplash]);
 
   const effectiveNow = Date.now();
   const visibleModules = EXPANDED_228_NQF5_CATALOGUE;
@@ -243,6 +352,7 @@ export default function App() {
     setSelectedUnitId(unitId);
     setActiveApplicableBookIdx(0);
     setActiveClassTab('TAB_1_THE_CLASS');
+    setForwardSection('STANDALONE_BOOKS');
     setMainSection('CLASSROOM');
     setBurgerOpen(false);
     setProgressMap((prev) => {
@@ -269,6 +379,7 @@ export default function App() {
   ) => {
     setSelectedEpubBookId(bookId);
     setSelectedEpubChapIdx(chapIdx);
+    setEpubScrollPercent(0);
     setActiveApplicableBookIdx(applicableIdx);
     setStartEpubInShelf(false);
     setCameFromCourseLesson(fromLesson);
@@ -293,6 +404,7 @@ export default function App() {
     setSelectedEpubChapIdx(undefined);
     setStartEpubInShelf(true);
     setCameFromCourseLesson(false);
+    setForwardSection('STANDALONE_BOOKS');
     setMainSection('STANDALONE_BOOKS');
     setBurgerOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -353,23 +465,56 @@ export default function App() {
     setFlashcardAnswerRevealed(false);
   };
 
-  const handleStepUnit = (direction: 'PREV' | 'NEXT') => {
-    const flatUnits: { moduleId: string; unitId: string }[] = [];
-    visibleModules.forEach((m) => {
-      m.units.forEach((u) => flatUnits.push({ moduleId: m.moduleId, unitId: u.unitId }));
-    });
-    const idx = flatUnits.findIndex((item) => item.unitId === activeUnitSummary.unitId);
-    if (idx === -1) return;
-    const nextIdx =
-      direction === 'NEXT'
-        ? (idx + 1) % flatUnits.length
-        : (idx - 1 + flatUnits.length) % flatUnits.length;
-    handleSelectUnit(flatUnits[nextIdx].moduleId, flatUnits[nextIdx].unitId);
+  // =========================================================================
+  // 1-LEVEL HIERARCHICAL BACK & FORWARD NAVIGATION (Triggered by Left/Right Screen-Edge Drag)
+  // Hierarchy:
+  // Level 0: COURSE_SELECTOR ("Choose Your Course")
+  // Level 1: MAIN_MENU ("Course Menu")
+  // Level 2: COURSE_MODULES | STANDALONE_BOOKS (Shelf) | FLASHCARDS_PAGE | CALCULATOR_LABS
+  // Level 3: CLASSROOM (Lesson) | STANDALONE_BOOKS (Open Book Chapter)
+  // =========================================================================
+  const handleNavigateOneLevelBack = () => {
+    if (mainSection === 'CLASSROOM') {
+      setForwardSection('CLASSROOM');
+      setMainSection('COURSE_MODULES');
+    } else if (mainSection === 'COURSE_MODULES') {
+      setForwardSection('COURSE_MODULES');
+      setMainSection('MAIN_MENU');
+    } else if (mainSection === 'STANDALONE_BOOKS') {
+      setForwardSection('STANDALONE_BOOKS');
+      setMainSection('MAIN_MENU');
+    } else if (mainSection === 'FLASHCARDS_PAGE') {
+      setForwardSection('FLASHCARDS_PAGE');
+      setMainSection('MAIN_MENU');
+    } else if (mainSection === 'CALCULATOR_LABS') {
+      setForwardSection('CALCULATOR_LABS');
+      setMainSection('MAIN_MENU');
+    } else if (mainSection === 'MAIN_MENU') {
+      setForwardSection('MAIN_MENU');
+      setMainSection('COURSE_SELECTOR');
+    }
   };
 
-  // Dedicated Left/Right 24px Screen-Edge Swipe Handler (Never hijacks vertical scrolling!)
+  const handleNavigateOneLevelForward = () => {
+    if (mainSection === 'COURSE_SELECTOR') {
+      setMainSection('MAIN_MENU');
+    } else if (mainSection === 'MAIN_MENU') {
+      setMainSection(forwardSection && forwardSection !== 'MAIN_MENU' ? forwardSection : 'COURSE_MODULES');
+    } else if (mainSection === 'COURSE_MODULES') {
+      setMainSection('CLASSROOM');
+    } else if (mainSection === 'CLASSROOM' && currentApplicableBookChapter) {
+      handleOpenStandaloneBookChapter(
+        currentApplicableBookChapter.book.bookId,
+        currentApplicableBookChapter.chapterIdx,
+        true,
+        safeApplicableIdx
+      );
+    }
+  };
+
+  // Dedicated 24px Left/Right Screen-Edge Drag Handler (Goes 1 Level Back or 1 Level Forward!)
   const handleEdgePointerDown = (clientX: number, clientY: number) => {
-    if (mainSection === 'STANDALONE_BOOKS' && !startEpubInShelf) return;
+    if (mainSection === 'STANDALONE_BOOKS') return;
     const w = window.innerWidth || 390;
     if (clientX > 36 && clientX < w - 36) {
       edgeDragRef.current = null;
@@ -386,25 +531,12 @@ export default function App() {
     const dx = clientX - startX;
     const dy = clientY - startY;
 
-    if (Math.abs(dx) < 35 || Math.abs(dx) < Math.abs(dy) * 1.1) return;
+    if (Math.abs(dx) < 18 || Math.abs(dx) < Math.abs(dy) * 0.9) return;
 
-    // Drag right from Left Edge -> Back / Previous
-    if (dx > 0 && (edge === 'LEFT' || Math.abs(dx) > 75)) {
-      if (mainSection === 'CLASSROOM') {
-        handleStepUnit('PREV');
-      } else if (mainSection === 'MAIN_MENU') {
-        setMainSection('COURSE_SELECTOR');
-      } else if (mainSection !== 'COURSE_SELECTOR') {
-        setMainSection('MAIN_MENU');
-      }
-    }
-    // Drag left from Right Edge -> Forward / Next
-    else if (dx < 0 && (edge === 'RIGHT' || Math.abs(dx) > 75)) {
-      if (mainSection === 'CLASSROOM') {
-        handleStepUnit('NEXT');
-      } else if (mainSection === 'COURSE_SELECTOR') {
-        setMainSection('MAIN_MENU');
-      }
+    if (edge === 'LEFT' || dx > 0) {
+      handleNavigateOneLevelBack();
+    } else if (edge === 'RIGHT' || dx < 0) {
+      handleNavigateOneLevelForward();
     }
   };
 
@@ -417,6 +549,28 @@ export default function App() {
 
   const isCarbon = appearance === 'EXECUTIVE_CARBON';
   const isLockedScreen = mainSection === 'COURSE_SELECTOR' || mainSection === 'MAIN_MENU';
+
+  // Build a human-readable label for "Continue Where You Left Off"
+  const lastActiveBook =
+    COMPLETE_19_LIBRARY_BOOKS_VAULT.find((b) => b.bookId === selectedEpubBookId) ||
+    COMPLETE_19_LIBRARY_BOOKS_VAULT[0];
+  const lastActiveChap =
+    lastActiveBook.chapters[selectedEpubChapIdx ?? 1] || lastActiveBook.chapters[0];
+
+  const hasSavedProgressToResume = Boolean(
+    savedSession &&
+      (savedSession.mainSection !== 'COURSE_SELECTOR' ||
+        completedLessonsCount > 0 ||
+        Object.keys(chapterReadProgressMap).length > 0)
+  );
+
+  const handleResumeWhereLeftOff = () => {
+    if (!startEpubInShelf && selectedEpubBookId) {
+      setMainSection('STANDALONE_BOOKS');
+    } else {
+      setMainSection('CLASSROOM');
+    }
+  };
 
   const ui = isCarbon
     ? {
@@ -461,12 +615,11 @@ export default function App() {
           : 'min-h-dvh overflow-x-hidden'
       } w-full max-w-full flex flex-col ${ui.canvasBg} ${ui.ink} font-sans transition-colors`}
     >
-      {/* 3D British Racing Green & Burnished Brass Codex Splash Screen */}
+      {/* 100% Fullscreen 3D Book-Opening Splash Screen */}
       {showSplash && <BookOpeningSplash onComplete={() => setShowSplash(false)} />}
 
       {/* =====================================================================
-          PERSISTENT ICON-ONLY BURGER MENU BUTTON (Top-Right, Lowered Below Camera Bevel,
-          Same Screen Color All the Way Top-to-Bottom — Zero Top Header Bar!)
+          PERSISTENT ICON-ONLY BURGER MENU BUTTON (Top-Right, Lowered Below Camera Bevel)
          ===================================================================== */}
       <div className="fixed top-0 right-0 z-50 pr-3 sm:pr-5 safe-top-header pointer-events-none">
         <button
@@ -484,8 +637,7 @@ export default function App() {
       </div>
 
       {/* =====================================================================
-          TOP-RIGHT BURGER NAVIGATION MENU (A real, clean, functional App Menu!)
-          Every item performs an immediate navigation action + optional quick jump!
+          TOP-RIGHT BURGER NAVIGATION MENU (Real, Clean App Menu!)
          ===================================================================== */}
       {burgerOpen && (
         <div
@@ -496,7 +648,6 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
             className={`w-full max-w-sm ${ui.cardBg} border-l ${ui.border} h-full flex flex-col overflow-hidden shadow-2xl ${ui.ink}`}
           >
-            {/* Menu Header */}
             <div className={`px-4 pb-3 pt-2 border-b ${ui.border} ${ui.canvasBg} flex items-center justify-between gap-2 shrink-0 safe-top-header`}>
               <div className="flex items-center gap-2.5">
                 <img
@@ -537,8 +688,31 @@ export default function App() {
               </div>
             </div>
 
-            {/* Real Navigation Menu Items */}
             <div className={`flex-1 overflow-y-auto p-3.5 space-y-2 ${ui.canvasBg}`}>
+              {/* Resume Where You Left Off */}
+              <button
+                onClick={() => {
+                  handleResumeWhereLeftOff();
+                  setBurgerOpen(false);
+                }}
+                className="w-full px-3.5 py-3 rounded-xl bg-[#0E4D34] text-white border border-[#C88A2B] flex items-center justify-between gap-3 cursor-pointer text-left transition shadow-sm"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#C88A2B] text-[#0C221A] flex items-center justify-center shrink-0">
+                    <Play className="w-4 h-4 fill-current" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold">Continue Where You Left Off</div>
+                    <div className="text-[10px] font-mono text-[#E5A93C] truncate">
+                      {!startEpubInShelf && selectedEpubBookId
+                        ? `${lastActiveBook.title} (Ch. ${lastActiveChap.chapterNumber})`
+                        : `Lesson ${fullUnit.unitNumber}: ${fullUnit.title}`}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 shrink-0" />
+              </button>
+
               {/* 1. Choose Course */}
               <button
                 onClick={() => {
@@ -579,7 +753,7 @@ export default function App() {
                 <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
 
-              {/* 3. Textbooks (19 Volumes) — Opens the 19-Book Library Shelf Page Directly! */}
+              {/* 3. Textbooks (19 Volumes) */}
               <button
                 onClick={() => handleOpenBookshelf()}
                 className={`w-full px-3.5 py-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#B8731A] flex items-center justify-between gap-3 cursor-pointer text-left transition`}
@@ -596,7 +770,7 @@ export default function App() {
                 <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
 
-              {/* 4. Lessons (10 Modules • 228 Lessons) — Opens the Modules & Lessons Page Directly! */}
+              {/* 4. Lessons (10 Modules) */}
               <button
                 onClick={() => {
                   setMainSection('COURSE_MODULES');
@@ -618,7 +792,7 @@ export default function App() {
                 <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
 
-              {/* 5. Flashcards (228 Active Recall Cards) */}
+              {/* 5. Flashcards */}
               <button
                 onClick={() => {
                   setFlashcardAnswerRevealed(false);
@@ -639,7 +813,7 @@ export default function App() {
                 <ChevronRight className="w-4 h-4 opacity-60" />
               </button>
 
-              {/* 6. Calculators & Simulators (10 Labs) */}
+              {/* 6. Calculators & Simulators */}
               <button
                 onClick={() => {
                   setMainSection('CALCULATOR_LABS');
@@ -674,8 +848,7 @@ export default function App() {
         }`}
       >
         {/* =====================================================================
-             VIEW 0: NEW MAIN SCREEN — CHOOSE YOUR COURSE ('COURSE_SELECTOR')
-             Fixed & unmovable! Zero ePub tags!
+             VIEW 0: CHOOSE YOUR COURSE ('COURSE_SELECTOR')
             ===================================================================== */}
         {mainSection === 'COURSE_SELECTOR' && (
           <div className="max-w-md w-full mx-auto space-y-3 select-none">
@@ -716,12 +889,33 @@ export default function App() {
               </div>
               <ChevronRight className={`w-4 h-4 ${ui.accentEmeraldText} shrink-0`} />
             </button>
+
+            {hasSavedProgressToResume && (
+              <button
+                onClick={handleResumeWhereLeftOff}
+                className="w-full px-4 py-3 rounded-xl bg-[#0E4D34] text-[#FFFDF9] border border-[#C88A2B] flex items-center justify-between gap-3 cursor-pointer shadow-sm transition text-left"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#C88A2B] text-[#0C221A] flex items-center justify-center shrink-0">
+                    <Play className="w-4 h-4 fill-current" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold">Continue Where You Left Off</div>
+                    <div className="text-[11px] font-mono text-[#E5A93C] truncate">
+                      {!startEpubInShelf && selectedEpubBookId
+                        ? `${lastActiveBook.title} — Ch. ${lastActiveChap.chapterNumber}`
+                        : `Lesson ${fullUnit.unitNumber}: ${fullUnit.title}`}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#E5A93C] shrink-0" />
+              </button>
+            )}
           </div>
         )}
 
         {/* =====================================================================
              VIEW 1: FIXED, UNMOVABLE COURSE MAIN MENU ('MAIN_MENU')
-             Minimalist buttons — zero ePub tags!
             ===================================================================== */}
         {mainSection === 'MAIN_MENU' && (
           <div className="max-w-md w-full mx-auto space-y-2.5 select-none">
@@ -736,6 +930,32 @@ export default function App() {
                 Course Menu
               </h1>
             </div>
+
+            {/* Continue Where You Left Off Button */}
+            <button
+              onClick={handleResumeWhereLeftOff}
+              className="w-full px-4 py-3 rounded-xl bg-[#0C221A] text-[#FFFDF9] border border-[#C88A2B] flex items-center justify-between gap-3 cursor-pointer shadow-sm transition text-left"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-[#C88A2B] text-[#0C221A] flex items-center justify-center shrink-0">
+                  <Play className="w-4 h-4 fill-current" />
+                </div>
+                <div className="min-w-0">
+                  <div
+                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                    className="text-sm font-bold truncate"
+                  >
+                    Continue Where You Left Off
+                  </div>
+                  <div className="text-[11px] font-mono text-[#E5A93C] truncate">
+                    {!startEpubInShelf && selectedEpubBookId
+                      ? `${lastActiveBook.title} (Ch. ${lastActiveChap.chapterNumber})`
+                      : `Lesson ${fullUnit.unitNumber}: ${fullUnit.title}`}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[#E5A93C] shrink-0" />
+            </button>
 
             {/* 1. TEXTBOOKS -> Opens Textbooks Page */}
             <button
@@ -761,9 +981,12 @@ export default function App() {
               <ChevronRight className={`w-4 h-4 ${ui.accentBrassText} shrink-0`} />
             </button>
 
-            {/* 2. LESSONS -> Opens Modules & 228 Lessons Page */}
+            {/* 2. LESSONS -> Opens Modules Page */}
             <button
-              onClick={() => setMainSection('COURSE_MODULES')}
+              onClick={() => {
+                setForwardSection('COURSE_MODULES');
+                setMainSection('COURSE_MODULES');
+              }}
               className={`w-full px-4 py-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer shadow-sm transition text-left`}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -789,6 +1012,7 @@ export default function App() {
             <button
               onClick={() => {
                 setFlashcardAnswerRevealed(false);
+                setForwardSection('FLASHCARDS_PAGE');
                 setMainSection('FLASHCARDS_PAGE');
               }}
               className={`w-full px-4 py-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#C88A2B] flex items-center justify-between gap-3 cursor-pointer shadow-sm transition text-left`}
@@ -814,7 +1038,10 @@ export default function App() {
 
             {/* 4. CALCULATORS & SIMULATORS -> Opens Dedicated Calculators Page */}
             <button
-              onClick={() => setMainSection('CALCULATOR_LABS')}
+              onClick={() => {
+                setForwardSection('CALCULATOR_LABS');
+                setMainSection('CALCULATOR_LABS');
+              }}
               className={`w-full px-4 py-3 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer shadow-sm transition text-left`}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -965,7 +1192,6 @@ export default function App() {
         {/* =====================================================================
             VIEW 2: 10 COURSE MODULES DIRECTORY ('COURSE_MODULES')
             Clean list of the 10 Modules ONLY — zero expandable breakdown underneath!
-            Clicking any module opens that module directly in the Classroom.
            ===================================================================== */}
         {mainSection === 'COURSE_MODULES' && (
           <div className="max-w-2xl mx-auto space-y-3 pt-2">
@@ -991,7 +1217,14 @@ export default function App() {
                 return (
                   <button
                     key={mod.moduleId}
-                    onClick={() => handleSelectUnit(mod.moduleId, mod.units[0].unitId)}
+                    onClick={() =>
+                      handleSelectUnit(
+                        mod.moduleId,
+                        mod.moduleId === selectedModuleId
+                          ? selectedUnitId
+                          : mod.units[0].unitId
+                      )
+                    }
                     className={`w-full text-left rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] p-4 space-y-2.5 cursor-pointer shadow-sm transition group`}
                   >
                     <div className="flex items-center justify-between gap-3">
@@ -1030,7 +1263,6 @@ export default function App() {
 
         {/* =====================================================================
             VIEW 3: COURSE CLASSROOM ('CLASSROOM')
-            Screen-edge drag navigates forward/back between lessons (Zero Prev/Next buttons!)
            ===================================================================== */}
         {mainSection === 'CLASSROOM' && (
           <div className="space-y-3.5 pt-2">
@@ -1096,7 +1328,6 @@ export default function App() {
 
             {activeClassTab === 'TAB_1_THE_CLASS' && (
               <div className="space-y-3.5">
-                {/* COMPACT COMPANION BOOK CHAPTER CARD (Zero Prev/Next buttons, zero ePub tags!) */}
                 {currentApplicableBookChapter && (
                   <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-2.5 shadow-sm`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1130,7 +1361,6 @@ export default function App() {
                       </button>
                     </div>
 
-                    {/* Progress Bars for Current Applicable Chapter & Book */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {(() => {
                         const chPct =
@@ -1178,7 +1408,6 @@ export default function App() {
                   </div>
                 )}
 
-                {/* 3-Column Editorial Synthesis Brief */}
                 <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-3 shadow-sm`}>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className={`p-3.5 rounded-lg ${ui.wellBg} border ${ui.border} space-y-1`}>
@@ -1293,6 +1522,7 @@ export default function App() {
               initialModuleId={selectedModuleId}
               initialBookId={selectedEpubBookId}
               initialChapterIdx={selectedEpubChapIdx}
+              initialScrollPercent={epubScrollPercent}
               startInShelf={startEpubInShelf}
               isDarkMode={isCarbon}
               returnLessonTitle={
@@ -1305,7 +1535,19 @@ export default function App() {
               onStepApplicableChapter={handleStepApplicableBookChapter}
               chapterReadProgressMap={chapterReadProgressMap}
               onUpdateChapterReadProgress={handleUpdateChapterReadProgress}
-              onReturnToCourseLesson={() => setMainSection('CLASSROOM')}
+              onReaderStateChange={(st) => {
+                setStartEpubInShelf(st.mode === 'SHELF');
+                setSelectedEpubBookId(st.bookId);
+                setSelectedEpubChapIdx(st.chapterIdx);
+                setEpubScrollPercent(st.scrollPercent);
+              }}
+              onEdgeNavigateBackFromShelf={() => {
+                setForwardSection('STANDALONE_BOOKS');
+                setMainSection('MAIN_MENU');
+              }}
+              onReturnToCourseLesson={
+                cameFromCourseLesson ? () => setMainSection('CLASSROOM') : undefined
+              }
               onExitReaderToMainMenu={() => setMainSection('MAIN_MENU')}
               onOpenLessonInClassroom={(moduleId, unitId) => handleSelectUnit(moduleId, unitId)}
             />
