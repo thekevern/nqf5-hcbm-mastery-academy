@@ -172,13 +172,10 @@ export default function App() {
   // Calculators state: Menu Array (null) vs Selected Calculator ID
   const [selectedCalcId, setSelectedCalcId] = useState<string | null>(null);
 
-  // Clean 4-Level Hierarchical Drill-Down inside Lessons ('CLASSROOM'):
-  // Level A (selectedLessonSectionIdx === null && selectedLessonTopic === null):
-  //   Shows ONLY the Lesson Section Headings as a clean menu array ("1.1A Prescribed Study Material...", "1. Complete Master Breakdown...", etc.)
-  // Level B (selectedLessonSectionIdx !== null && selectedLessonTopic === null):
-  //   Shows ONLY the Topic sub-menu items for that single clicked Section Heading (parent heading box disappears from the top!)
-  // Level C (selectedLessonTopic !== null):
-  //   Shows ONLY that single Topic's page (parent lesson box & parent section list disappear from the top!), with a direct button to open the ePub Chapter!
+  // Clean Hierarchical Drill-Down inside Lessons ('CLASSROOM'):
+  // - Level 0 (`selectedUnitId === ''`): Shows the numbered menu of ALL Lessons in the active Module (`1` = Lesson 1, `2` = Lesson 2, etc.) with ZERO top title!
+  // - Level 1 (`selectedUnitId !== ''` && `selectedLessonTopic === null`): Shows ONLY the numbered topics (`1` = Topic 1, `2` = Topic 2, etc.) under that selected Lesson with ZERO top title!
+  // - Level 2 (`selectedLessonTopic !== null`): Shows ONLY that selected Topic's details & ePub Chapter button!
   const [selectedLessonSectionIdx, setSelectedLessonSectionIdx] = useState<number | null>(null);
   const [selectedLessonTopic, setSelectedLessonTopic] = useState<{
     sectionIdx: number;
@@ -388,10 +385,20 @@ export default function App() {
     });
   };
 
-  const handleSelectUnit = (moduleId: string, unitId: string) => {
+  const handleOpenModuleLessonsMenu = (moduleId: string) => {
+    setSelectedModuleId(moduleId);
+    setSelectedLessonSectionIdx(null);
+    setSelectedLessonTopic(null);
+    setForwardSection('CLASSROOM');
+    setMainSection('CLASSROOM');
+    setBurgerOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectUnit = (moduleId: string, unitId: string, sectionIdx: number | null = 0) => {
     setSelectedModuleId(moduleId);
     setSelectedUnitId(unitId);
-    setSelectedLessonSectionIdx(null);
+    setSelectedLessonSectionIdx(sectionIdx);
     setSelectedLessonTopic(null);
     setActiveApplicableBookIdx(0);
     setActiveClassTab('TAB_1_THE_CLASS');
@@ -519,14 +526,14 @@ export default function App() {
   const handleNavigateOneLevelBack = () => {
     if (mainSection === 'CLASSROOM') {
       if (selectedLessonTopic !== null) {
-        // Step 1 level back: from Topic Detail Page -> to its parent Section's Sub-Menu!
+        // Step 1 level back: from Topic Detail Page -> to its parent Lesson's Topics Menu!
         setSelectedLessonSectionIdx(selectedLessonTopic.sectionIdx);
         setSelectedLessonTopic(null);
       } else if (selectedLessonSectionIdx !== null) {
-        // Step 1 level back: from Section Sub-Menu -> to Lesson Section Headings Menu!
+        // Step 1 level back: from Lesson's Topics Menu -> to Module's Numbered Lessons Menu (1, 2, 3...)!
         setSelectedLessonSectionIdx(null);
       } else {
-        // Step 1 level back: from Lesson Section Headings Menu -> to Course Modules!
+        // Step 1 level back: from Module's Numbered Lessons Menu -> to Course Modules!
         setForwardSection('CLASSROOM');
         setMainSection('COURSE_MODULES');
       }
@@ -1366,33 +1373,17 @@ export default function App() {
 
         {/* =====================================================================
             VIEW 2: 10 COURSE MODULES DIRECTORY ('COURSE_MODULES')
-            Clean list of the 10 Modules ONLY — zero expandable breakdown underneath!
+            Clean list of the 10 Modules ONLY — zero redundant top title!
            ===================================================================== */}
         {mainSection === 'COURSE_MODULES' && (
           <div className="max-w-xl mx-auto space-y-2.5 pt-2">
-            <div className="text-center pb-1">
-              <h1
-                style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                className="text-xl sm:text-2xl font-bold"
-              >
-                Course Modules
-              </h1>
-            </div>
-
             <div className="space-y-2.5">
               {visibleModules.map((mod) => {
                 const modProg = getModuleProgressPercent(mod.moduleId);
                 return (
                   <button
                     key={mod.moduleId}
-                    onClick={() =>
-                      handleSelectUnit(
-                        mod.moduleId,
-                        mod.moduleId === selectedModuleId
-                          ? selectedUnitId
-                          : mod.units[0].unitId
-                      )
-                    }
+                    onClick={() => handleOpenModuleLessonsMenu(mod.moduleId)}
                     className={`w-full text-left rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] p-4 space-y-2.5 cursor-pointer shadow-sm transition group`}
                   >
                     <div className="flex items-center justify-between gap-3">
@@ -1431,202 +1422,99 @@ export default function App() {
 
         {/* =====================================================================
             VIEW 3: COURSE CLASSROOM ('CLASSROOM') — STRICT 1-LEVEL-AT-A-TIME DRILL-DOWN!
-            Every time you open a deeper level, the parent header/title disappears from the top!
+            Zero redundant top titles!
             - Level A (selectedLessonSectionIdx === null && selectedLessonTopic === null):
-              Shows the Lesson Title at the top and ONLY the Section Headings as a clean menu array
-              (e.g., "1.1A Prescribed Study Material...", "1. Complete Master Breakdown...", etc.).
+              Numbered Menu of ALL Lessons in the selected Module (`1` opens everything under Lesson 1,
+              `2` opens everything under Lesson 2, `3` opens everything under Lesson 3, etc.!).
             - Level B (selectedLessonSectionIdx !== null && selectedLessonTopic === null):
-              The parent Lesson Title box disappears from the top! Shows ONLY the clicked Section Heading
-              at the top and its sub-menu of Topics underneath it alone.
+              Numbered Menu of ONLY the sub-topics under that selected Lesson (`1` opens Topic 1,
+              `2` opens Topic 2, etc.) with ZERO top title!
             - Level C (selectedLessonTopic !== null):
-              The parent Section Heading and Lesson Title disappear from the top! Shows ONLY the clicked
-              Topic (e.g., "1.1A.1 Unlimited Maslow Needs vs Scarce Resources") at the top, its Prescribed
-              Textbook & Statutory Rule, Assessment Criteria, and a direct button to open the ePub Chapter!
+              Dedicated Topic Page showing the clickable ePub Chapter Button, Prescribed Textbook &
+              Statutory Rule, and Assessment Criteria!
            ===================================================================== */}
         {mainSection === 'CLASSROOM' && (
-          <div className="max-w-xl mx-auto space-y-3 pt-2">
+          <div className="max-w-xl mx-auto space-y-2.5 pt-2">
             {/* =================================================================
-                LEVEL A: LESSON SECTION HEADINGS MENU
-                (Only shown when neither a Section nor a Topic is open!)
+                LEVEL A: NUMBERED LESSONS MENU FOR THE SELECTED MODULE
+                (1 opens everything under Lesson 1, 2 opens everything under Lesson 2, etc.!
+                Zero redundant top title!)
                ================================================================= */}
             {selectedLessonSectionIdx === null && selectedLessonTopic === null && (
-              <div className="space-y-3" data-testid="lesson-sections-menu">
-                {/* Lesson Title & Lesson Switcher ONLY at Level A */}
-                <div className="text-center space-y-2 pb-1">
-                  <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    <select
-                      value={activeModule.moduleId}
-                      onChange={(e) => {
-                        const nextMod = visibleModules.find((m) => m.moduleId === e.target.value);
-                        if (nextMod) handleSelectUnit(nextMod.moduleId, nextMod.units[0].unitId);
-                      }}
-                      aria-label="Select Module"
-                      className={`${ui.cardBg} border ${ui.border} rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[180px] truncate shadow-xs`}
-                    >
-                      {visibleModules.map((m) => (
-                        <option key={m.moduleId} value={m.moduleId}>
-                          M{m.moduleNumber}: {m.title}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select
-                      value={activeUnitSummary.unitId}
-                      onChange={(e) => handleSelectUnit(activeModule.moduleId, e.target.value)}
-                      aria-label="Select Lesson"
-                      className={`${ui.cardBg} border ${ui.border} rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[230px] truncate shadow-xs`}
-                    >
-                      {activeModule.units.map((u) => (
-                        <option key={u.unitId} value={u.unitId}>
-                          {u.unitNumber}: {u.title}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <h1
-                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                    className="text-lg sm:text-2xl font-bold leading-snug px-2"
+              <div className="space-y-2.5" data-testid="lesson-sections-menu">
+                {activeModule.units.map((unitItem, uIdx) => (
+                  <button
+                    key={unitItem.unitId}
+                    onClick={() => {
+                      handleSelectUnit(activeModule.moduleId, unitItem.unitId, 0);
+                    }}
+                    className={`w-full px-4 py-3.5 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer shadow-sm transition text-left group`}
                   >
-                    {fullUnit.unitNumber}: {fullUnit.title}
-                  </h1>
-                </div>
-
-                {/* Menu Array of Section Headings ONLY (Clicking any heading opens its sub-menu alone!) */}
-                <div className="space-y-2.5">
-                  {fullUnit.textbookBlueprint.map((section, sIdx) => {
-                    const cleanHeading = section.heading.replace(/^\d+\.\s*/, '');
-                    return (
-                      <button
-                        key={sIdx}
-                        onClick={() => {
-                          setSelectedLessonSectionIdx(sIdx);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className={`w-full px-4 py-3.5 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer shadow-sm transition text-left group`}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-[#0C221A] border border-[#C88A2B] text-[#E5A93C] font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                        {uIdx + 1}
+                      </div>
+                      <div
+                        style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                        className="text-sm sm:text-base font-bold leading-snug group-hover:text-[#0E4D34]"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-8 h-8 rounded-lg bg-[#0C221A] border border-[#C88A2B] text-[#E5A93C] font-mono text-xs font-bold flex items-center justify-center shrink-0">
-                            {sIdx + 1}
-                          </div>
-                          <div
-                            style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                            className="text-sm sm:text-base font-bold leading-snug group-hover:text-[#0E4D34]"
-                          >
-                            {cleanHeading}
-                          </div>
-                        </div>
-                        <ChevronRight className={`w-4 h-4 ${ui.accentEmeraldText} shrink-0`} />
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Prev / Next Lesson Footer Bar */}
-                <div className="flex items-center justify-between pt-2">
-                  <button
-                    onClick={() => {
-                      if (activeUnitIdx > 0) {
-                        handleSelectUnit(
-                          activeModule.moduleId,
-                          activeModule.units[activeUnitIdx - 1].unitId
-                        );
-                      }
-                    }}
-                    disabled={activeUnitIdx === 0}
-                    className={`px-3.5 py-2 rounded-xl border ${ui.border} ${ui.cardBg} text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35`}
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    <span>Previous Lesson</span>
+                        {unitItem.unitNumber}: {unitItem.title}
+                      </div>
+                    </div>
+                    <ChevronRight className={`w-4 h-4 ${ui.accentEmeraldText} shrink-0`} />
                   </button>
-
-                  <span className={`text-xs font-mono ${ui.muted}`}>
-                    Lesson {activeUnitIdx + 1} of {activeModule.units.length}
-                  </span>
-
-                  <button
-                    onClick={() => {
-                      if (activeUnitIdx < activeModule.units.length - 1) {
-                        handleSelectUnit(
-                          activeModule.moduleId,
-                          activeModule.units[activeUnitIdx + 1].unitId
-                        );
-                      }
-                    }}
-                    disabled={activeUnitIdx >= activeModule.units.length - 1}
-                    className="px-3.5 py-2 rounded-xl bg-[#0E4D34] text-[#FFFDF9] text-xs font-bold flex items-center gap-1 cursor-pointer shadow-sm disabled:opacity-35"
-                  >
-                    <span>Next Lesson</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                ))}
               </div>
             )}
 
             {/* =================================================================
-                LEVEL B: SUB-MENU OF TOPICS UNDER THE SELECTED SECTION HEADING ALONE
-                (Parent Lesson header box disappears from the top!)
+                LEVEL B: SUB-MENU OF TOPICS UNDER THE SELECTED LESSON ALONE
+                (1 opens Topic 1, 2 opens Topic 2, etc. — ZERO top title!)
                ================================================================= */}
             {selectedLessonSectionIdx !== null &&
               selectedLessonTopic === null &&
               (() => {
-                const activeSec =
-                  fullUnit.textbookBlueprint[selectedLessonSectionIdx] ||
-                  fullUnit.textbookBlueprint[0];
-                const cleanHeading = activeSec.heading.replace(/^\d+\.\s*/, '');
+                const activeSec = fullUnit.textbookBlueprint[0];
                 const rows = activeSec.keyTableOrComparison?.rows || [];
 
                 return (
-                  <div className="space-y-3" data-testid="section-topics-submenu">
-                    <div className="text-center pb-1 px-2">
-                      <h1
-                        style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                        className="text-lg sm:text-2xl font-bold leading-snug"
-                      >
-                        {cleanHeading}
-                      </h1>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      {rows.map((row, rIdx) => {
-                        const topicTitle = row[0] || `Topic ${rIdx + 1}`;
-                        return (
-                          <button
-                            key={rIdx}
-                            onClick={() => {
-                              setSelectedLessonTopic({
-                                sectionIdx: selectedLessonSectionIdx,
-                                rowIdx: rIdx,
-                              });
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className={`w-full px-4 py-3.5 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer text-left transition group shadow-sm`}
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-8 h-8 rounded-lg bg-[#0C221A] border border-[#C88A2B] text-[#E5A93C] font-mono text-xs font-bold flex items-center justify-center shrink-0">
-                                {rIdx + 1}
-                              </div>
-                              <span
-                                style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                                className="text-sm sm:text-base font-bold leading-snug group-hover:text-[#0E4D34]"
-                              >
-                                {topicTitle}
-                              </span>
+                  <div className="space-y-2.5" data-testid="section-topics-submenu">
+                    {rows.map((row, rIdx) => {
+                      const topicTitle = row[0] || `Topic ${rIdx + 1}`;
+                      return (
+                        <button
+                          key={rIdx}
+                          onClick={() => {
+                            setSelectedLessonTopic({
+                              sectionIdx: 0,
+                              rowIdx: rIdx,
+                            });
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className={`w-full px-4 py-3.5 rounded-xl ${ui.cardBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer text-left transition group shadow-sm`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-8 h-8 rounded-lg bg-[#0C221A] border border-[#C88A2B] text-[#E5A93C] font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                              {rIdx + 1}
                             </div>
-                            <ChevronRight className={`w-4 h-4 ${ui.accentEmeraldText} shrink-0`} />
-                          </button>
-                        );
-                      })}
-                    </div>
+                            <span
+                              style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                              className="text-sm sm:text-base font-bold leading-snug group-hover:text-[#0E4D34]"
+                            >
+                              {topicTitle}
+                            </span>
+                          </div>
+                          <ChevronRight className={`w-4 h-4 ${ui.accentEmeraldText} shrink-0`} />
+                        </button>
+                      );
+                    })}
                   </div>
                 );
               })()}
 
             {/* =================================================================
                 LEVEL C: DEDICATED TOPIC PAGE ALONE
-                (Parent Lesson title & parent Section heading disappear from the top!
-                Shows ONLY the Topic Title at the top, the clickable ePub Chapter Button,
-                Prescribed Textbook & Statutory Rule, and Assessment Criteria!)
+                (Shows ONLY the selected Topic's content & clickable ePub Chapter Button!)
                ================================================================= */}
             {selectedLessonTopic !== null &&
               (() => {
@@ -1636,7 +1524,6 @@ export default function App() {
                 const rows = activeSec.keyTableOrComparison?.rows || [];
                 const headers = activeSec.keyTableOrComparison?.headers || [];
                 const activeRow = rows[selectedLessonTopic.rowIdx] || rows[0] || [];
-                const topicTitle = activeRow[0] || activeSec.heading;
                 const detailCards = activeRow.slice(1).map((cellText, idx) => ({
                   label:
                     headers[idx + 1] ||
@@ -1649,16 +1536,6 @@ export default function App() {
 
                 return (
                   <div className="space-y-3" data-testid="dedicated-topic-page">
-                    {/* Topic Title Alone at the Top */}
-                    <div className="text-center pb-1 px-2">
-                      <h1
-                        style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                        className="text-lg sm:text-2xl font-bold leading-snug"
-                      >
-                        {topicTitle}
-                      </h1>
-                    </div>
-
                     {/* Direct Button to Open the Companion ePub Chapter! */}
                     {currentApplicableBookChapter && (
                       <button
