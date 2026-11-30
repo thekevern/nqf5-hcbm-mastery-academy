@@ -172,6 +172,12 @@ export default function App() {
   // Calculators state: Menu Array (null) vs Selected Calculator ID
   const [selectedCalcId, setSelectedCalcId] = useState<string | null>(null);
 
+  // Selected Topic Link inside a Lesson (null = Lesson Topics List; non-null = Dedicated Topic Detail Page!)
+  const [selectedLessonTopic, setSelectedLessonTopic] = useState<{
+    sectionIdx: number;
+    rowIdx: number;
+  } | null>(null);
+
   // Screen-Edge Drag Ref for 1-Level Back / Forward navigation
   const edgeDragRef = useRef<{ x: number; y: number; edge: 'LEFT' | 'RIGHT' } | null>(null);
 
@@ -378,6 +384,7 @@ export default function App() {
   const handleSelectUnit = (moduleId: string, unitId: string) => {
     setSelectedModuleId(moduleId);
     setSelectedUnitId(unitId);
+    setSelectedLessonTopic(null);
     setActiveApplicableBookIdx(0);
     setActiveClassTab('TAB_1_THE_CLASS');
     setForwardSection('STANDALONE_BOOKS');
@@ -503,8 +510,12 @@ export default function App() {
   // =========================================================================
   const handleNavigateOneLevelBack = () => {
     if (mainSection === 'CLASSROOM') {
-      setForwardSection('CLASSROOM');
-      setMainSection('COURSE_MODULES');
+      if (selectedLessonTopic !== null) {
+        setSelectedLessonTopic(null);
+      } else {
+        setForwardSection('CLASSROOM');
+        setMainSection('COURSE_MODULES');
+      }
     } else if (mainSection === 'COURSE_MODULES') {
       setForwardSection('COURSE_MODULES');
       setMainSection('MAIN_MENU');
@@ -542,13 +553,17 @@ export default function App() {
       setFlashcardViewMode('DECK');
     } else if (mainSection === 'CALCULATOR_LABS' && selectedCalcId === null) {
       setSelectedCalcId('CALC_01_LIABILITY');
-    } else if (mainSection === 'CLASSROOM' && currentApplicableBookChapter) {
-      handleOpenStandaloneBookChapter(
-        currentApplicableBookChapter.book.bookId,
-        currentApplicableBookChapter.chapterIdx,
-        true,
-        safeApplicableIdx
-      );
+    } else if (mainSection === 'CLASSROOM') {
+      if (selectedLessonTopic === null) {
+        setSelectedLessonTopic({ sectionIdx: 0, rowIdx: 0 });
+      } else if (currentApplicableBookChapter) {
+        handleOpenStandaloneBookChapter(
+          currentApplicableBookChapter.book.bookId,
+          currentApplicableBookChapter.chapterIdx,
+          true,
+          safeApplicableIdx
+        );
+      }
     }
   };
 
@@ -1399,11 +1414,14 @@ export default function App() {
         )}
 
         {/* =====================================================================
-            VIEW 3: COURSE CLASSROOM ('CLASSROOM') — CLEAN STUDY MATERIAL ONLY!
-            Zero "Plain-English Foundation" filler, zero busy multi-widget clutter!
+            VIEW 3: COURSE CLASSROOM ('CLASSROOM')
+            - ZERO Excel/spreadsheet tables!
+            - Mode A (selectedLessonTopic === null): Clean clickable Topic Links list for the lesson.
+            - Mode B (selectedLessonTopic !== null): Dedicated Topic Page showing the Prescribed Textbook,
+              Statutory/Quantitative Rule, and Assessment Criteria for that clicked topic!
            ===================================================================== */}
         {mainSection === 'CLASSROOM' && (
-          <div className="max-w-3xl mx-auto space-y-3 pt-2">
+          <div className="max-w-2xl mx-auto space-y-3 pt-2">
             {/* Clean Editorial Lesson Header */}
             <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-2.5 shadow-sm`}>
               <div className="flex flex-wrap items-center justify-between gap-2 pr-10">
@@ -1458,116 +1476,239 @@ export default function App() {
 
               <h1
                 style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                className="text-lg sm:text-2xl font-bold leading-snug"
+                className="text-lg sm:text-xl font-bold leading-snug"
               >
                 {fullUnit.unitNumber}: {fullUnit.title}
               </h1>
-
-              {/* Governing Statutory Rule & Formula Bar */}
-              <div className={`p-3 rounded-lg ${ui.wellBg} border ${ui.border} text-xs font-mono`}>
-                <strong className={ui.accentBrassText}>Rule & Formula:</strong>{' '}
-                {activeUnitSummary.statutoryOrFormulaAnchor}
-              </div>
             </div>
 
-            {/* Prescribed Study Material Sections ONLY */}
-            <div className="space-y-3">
-              {fullUnit.textbookBlueprint.map((section, idx) => (
-                <div
-                  key={idx}
-                  className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 sm:p-5 space-y-3 shadow-sm`}
-                >
-                  <div className="space-y-1">
-                    <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
-                      {section.textbookCitation}
-                    </div>
-                    <h2
-                      style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                      className="text-base sm:text-lg font-bold"
-                    >
-                      {section.heading}
-                    </h2>
-                  </div>
+            {selectedLessonTopic === null ? (
+              <>
+                {/* CLICKABLE TOPIC LINKS ARRAY (No Excel/spreadsheet tables!) */}
+                <div className="space-y-3">
+                  {fullUnit.textbookBlueprint.map((section, sIdx) => {
+                    const rows = section.keyTableOrComparison?.rows || [];
+                    return (
+                      <div
+                        key={sIdx}
+                        className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-2.5 shadow-sm`}
+                      >
+                        <div className="space-y-0.5">
+                          <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
+                            {section.textbookCitation}
+                          </div>
+                          <h2
+                            style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                            className="text-sm sm:text-base font-bold"
+                          >
+                            {section.heading}
+                          </h2>
+                        </div>
 
-                  <p className="text-xs sm:text-sm leading-relaxed">{section.corePrinciple}</p>
-
-                  {section.keyTableOrComparison && (
-                    <div className={`overflow-x-auto rounded-lg border ${ui.border}`}>
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead>
-                          <tr className="bg-[#0C221A] text-[#E5A93C] border-b border-[#C88A2B]">
-                            {section.keyTableOrComparison.headers.map((h, hIdx) => (
-                              <th key={hIdx} className="p-2.5 font-bold">
-                                {h}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className={`divide-y ${ui.border}`}>
-                          {section.keyTableOrComparison.rows.map((row, rIdx) => (
-                            <tr key={rIdx}>
-                              {row.map((cell, cIdx) => (
-                                <td key={cIdx} className="p-2.5 align-top leading-relaxed">
-                                  {cell}
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  {section.formulaOrStatuteBox && (
-                    <div className={`p-3 rounded-lg ${ui.wellBg} border ${ui.border} space-y-1 text-xs font-mono`}>
-                      <div className={`font-bold ${ui.accentEmeraldText}`}>
-                        {section.formulaOrStatuteBox.title}
+                        <div className="space-y-2 pt-1">
+                          {rows.map((row, rIdx) => {
+                            const topicTitle = row[0] || `Topic ${rIdx + 1}`;
+                            return (
+                              <button
+                                key={rIdx}
+                                onClick={() => {
+                                  setSelectedLessonTopic({ sectionIdx: sIdx, rowIdx: rIdx });
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                className={`w-full px-3.5 py-3 rounded-xl ${ui.wellBg} border ${ui.border} hover:border-[#0E4D34] flex items-center justify-between gap-3 cursor-pointer text-left transition group shadow-xs`}
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <div className="w-7 h-7 rounded-lg bg-[#0C221A] border border-[#C88A2B] text-[#E5A93C] font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
+                                    {rIdx + 1}
+                                  </div>
+                                  <span
+                                    style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                                    className="text-xs sm:text-sm font-bold leading-snug group-hover:text-[#0E4D34] underline decoration-[#C88A2B]/60 underline-offset-4"
+                                  >
+                                    {topicTitle}
+                                  </span>
+                                </div>
+                                <ChevronRight className={`w-4 h-4 ${ui.accentEmeraldText} shrink-0`} />
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <div className="font-bold">{section.formulaOrStatuteBox.expression}</div>
-                    </div>
-                  )}
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
 
-            {/* Clean Prev / Next Lesson Footer Bar */}
-            <div className="flex items-center justify-between pt-1">
-              <button
-                onClick={() => {
-                  if (activeUnitIdx > 0) {
-                    handleSelectUnit(
-                      activeModule.moduleId,
-                      activeModule.units[activeUnitIdx - 1].unitId
-                    );
-                  }
-                }}
-                disabled={activeUnitIdx === 0}
-                className={`px-3.5 py-2 rounded-xl border ${ui.border} ${ui.cardBg} text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35`}
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-                <span>Previous Lesson</span>
-              </button>
+                {/* Clean Prev / Next Lesson Footer Bar */}
+                <div className="flex items-center justify-between pt-1">
+                  <button
+                    onClick={() => {
+                      if (activeUnitIdx > 0) {
+                        handleSelectUnit(
+                          activeModule.moduleId,
+                          activeModule.units[activeUnitIdx - 1].unitId
+                        );
+                      }
+                    }}
+                    disabled={activeUnitIdx === 0}
+                    className={`px-3.5 py-2 rounded-xl border ${ui.border} ${ui.cardBg} text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35`}
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Previous Lesson</span>
+                  </button>
 
-              <span className={`text-xs font-mono ${ui.muted}`}>
-                Lesson {activeUnitIdx + 1} of {activeModule.units.length}
-              </span>
+                  <span className={`text-xs font-mono ${ui.muted}`}>
+                    Lesson {activeUnitIdx + 1} of {activeModule.units.length}
+                  </span>
 
-              <button
-                onClick={() => {
-                  if (activeUnitIdx < activeModule.units.length - 1) {
-                    handleSelectUnit(
-                      activeModule.moduleId,
-                      activeModule.units[activeUnitIdx + 1].unitId
-                    );
-                  }
-                }}
-                disabled={activeUnitIdx >= activeModule.units.length - 1}
-                className="px-3.5 py-2 rounded-xl bg-[#0E4D34] text-[#FFFDF9] text-xs font-bold flex items-center gap-1 cursor-pointer shadow-sm disabled:opacity-35"
-              >
-                <span>Next Lesson</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+                  <button
+                    onClick={() => {
+                      if (activeUnitIdx < activeModule.units.length - 1) {
+                        handleSelectUnit(
+                          activeModule.moduleId,
+                          activeModule.units[activeUnitIdx + 1].unitId
+                        );
+                      }
+                    }}
+                    disabled={activeUnitIdx >= activeModule.units.length - 1}
+                    className="px-3.5 py-2 rounded-xl bg-[#0E4D34] text-[#FFFDF9] text-xs font-bold flex items-center gap-1 cursor-pointer shadow-sm disabled:opacity-35"
+                  >
+                    <span>Next Lesson</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </>
+            ) : (
+              /* =================================================================
+                 DEDICATED TOPIC PAGE (Opens when you click any Topic Link!)
+                 Displays the Topic Title, Prescribed Textbook & Statutory Rule,
+                 and Assessment Criteria on its own clean page!
+                 ================================================================= */
+              (() => {
+                const activeSec =
+                  fullUnit.textbookBlueprint[selectedLessonTopic.sectionIdx] ||
+                  fullUnit.textbookBlueprint[0];
+                const rows = activeSec.keyTableOrComparison?.rows || [];
+                const headers = activeSec.keyTableOrComparison?.headers || [];
+                const activeRow = rows[selectedLessonTopic.rowIdx] || rows[0] || [];
+                const topicTitle = activeRow[0] || activeSec.heading;
+                const detailCards = activeRow.slice(1).map((cellText, idx) => ({
+                  label:
+                    headers[idx + 1] ||
+                    (idx === 0 ? 'Prescribed Textbook & Statutory Rule' : 'Assessment Criteria'),
+                  content: cellText,
+                }));
+
+                const canPrevTopic = selectedLessonTopic.rowIdx > 0;
+                const canNextTopic = selectedLessonTopic.rowIdx < rows.length - 1;
+
+                return (
+                  <div className="space-y-3" data-testid="dedicated-topic-page">
+                    <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 sm:p-5 space-y-4 shadow-sm`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          onClick={() => setSelectedLessonTopic(null)}
+                          className={`px-3 py-1.5 rounded-lg ${ui.wellBg} border ${ui.border} text-xs font-bold flex items-center gap-1 cursor-pointer`}
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                          <span>Topics</span>
+                        </button>
+
+                        <span className={`text-[11px] font-mono ${ui.muted}`}>
+                          Topic {selectedLessonTopic.rowIdx + 1} of {rows.length}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1 border-b pb-3 border-current/10">
+                        <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
+                          {activeSec.textbookCitation}
+                        </div>
+                        <h2
+                          style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+                          className="text-lg sm:text-2xl font-bold leading-snug"
+                        >
+                          {topicTitle}
+                        </h2>
+                      </div>
+
+                      {/* Dedicated Cards for Prescribed Textbook, Statutory Rule & Assessment Criteria */}
+                      <div className="space-y-3">
+                        {detailCards.map((item, dIdx) => (
+                          <div
+                            key={dIdx}
+                            className={`p-4 rounded-xl ${ui.wellBg} border ${ui.border} space-y-1.5`}
+                          >
+                            <div
+                              className={`text-[11px] font-mono font-bold uppercase ${
+                                dIdx % 2 === 0 ? ui.accentEmeraldText : ui.accentBrassText
+                              }`}
+                            >
+                              {item.label}
+                            </div>
+                            <p className="text-xs sm:text-sm leading-relaxed">{item.content}</p>
+                          </div>
+                        ))}
+
+                        {/* Governing Rule & Formula Card */}
+                        <div className="p-4 rounded-xl bg-[#0C221A] text-[#FFFDF9] border border-[#C88A2B] space-y-1.5">
+                          <div className="text-[11px] font-mono font-bold uppercase text-[#E5A93C]">
+                            {activeSec.formulaOrStatuteBox?.title || 'Governing Rule & Formula'}
+                          </div>
+                          <div className="text-xs sm:text-sm font-mono font-bold">
+                            {activeSec.formulaOrStatuteBox?.expression ||
+                              activeUnitSummary.statutoryOrFormulaAnchor}
+                          </div>
+                        </div>
+
+                        {/* Context & Core Principle Card */}
+                        <div className={`p-4 rounded-xl ${ui.wellBg} border ${ui.border} space-y-1.5`}>
+                          <div className={`text-[11px] font-mono font-bold uppercase ${ui.accentEmeraldText}`}>
+                            Prescribed Study Principle
+                          </div>
+                          <p className="text-xs sm:text-sm leading-relaxed">
+                            {activeSec.corePrinciple}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Prev / Next Topic Navigation inside the Dedicated Topic Page */}
+                      <div className="pt-2 border-t border-current/10 flex items-center justify-between gap-2">
+                        <button
+                          onClick={() => {
+                            if (canPrevTopic) {
+                              setSelectedLessonTopic({
+                                sectionIdx: selectedLessonTopic.sectionIdx,
+                                rowIdx: selectedLessonTopic.rowIdx - 1,
+                              });
+                            }
+                          }}
+                          disabled={!canPrevTopic}
+                          className={`px-3 py-1.5 rounded-lg border ${ui.border} ${ui.wellBg} text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35`}
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                          <span>Previous Topic</span>
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            if (canNextTopic) {
+                              setSelectedLessonTopic({
+                                sectionIdx: selectedLessonTopic.sectionIdx,
+                                rowIdx: selectedLessonTopic.rowIdx + 1,
+                              });
+                            }
+                          }}
+                          disabled={!canNextTopic}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#0E4D34] text-[#FFFDF9] text-xs font-bold flex items-center gap-1 cursor-pointer shadow-sm disabled:opacity-35"
+                        >
+                          <span>Next Topic</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
           </div>
         )}
 
