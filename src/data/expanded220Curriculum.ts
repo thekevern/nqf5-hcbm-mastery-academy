@@ -6,16 +6,9 @@ import {
 
 /**
  * Expands the 10 Canonical Modules across the South African NQF Level 5 Higher Certificate
- * in Business Management (HCBM, 120–125 Credits) into 228 standalone, comprehensive
- * educational lessons (synthesizing the SA NQF 5 textbook canon [Erasmus, Correia, Dempsey,
- * Cant, Nel, Burke, Pycraft, Schulze, Wegner, Mohr, Fielding, Stair] and OpenStax
- * [Principles of Management, Introduction to Business, Principles of Accounting Vol 1 & 2,
- * Principles of Marketing, Principles of Economics, Introductory Business Statistics]).
- *
- * ZERO fictional street/field/boardroom analogies.
- * Every lesson provides crystal-clear, first-principles educational explanations intelligible
- * to any level of intellect, alongside complete academic definitions, mathematical formulas,
- * and South African statutory rules.
+ * in Business Management (HCBM, 120–125 Credits) into 228 standalone academic lessons
+ * containing strictly the prescribed textbook study material, statutory rules, and
+ * quantitative formulas.
  */
 
 function expandCatalogueToGranularLessons(
@@ -36,19 +29,19 @@ function expandCatalogueToGranularLessons(
         unitId: `${baseUnit.unitId}_A`,
         unitNumber: `${mod.moduleNumber}.${chapNum}A`,
         title: `${topicA1}: Core Definitions & Conceptual Foundations`,
-        textbookReference: `${baseUnit.textbookReference} — Part A: Foundations & OpenStax Core Theory`,
+        textbookReference: `${baseUnit.textbookReference}`,
         coreTopics: [
           topicA1,
           topicA2,
-          `First-principles definition & classification of ${topicA1}`,
-          `How ${topicA1} connects to ${topicA2} in business management`,
-          `South African regulatory & institutional framework for ${baseUnit.title}`,
+          `Academic definition & classification of ${topicA1}`,
+          `Structural relationship between ${topicA1} and ${topicA2}`,
+          `South African statutory & institutional framework for ${baseUnit.title}`,
         ],
         statutoryOrFormulaAnchor: baseUnit.statutoryOrFormulaAnchor,
         acrosticMnemonic: baseUnit.acrosticMnemonic,
-        streetScenarioSummary: `Step 1 — Plain-English Foundation: ${topicA1} defines the fundamental building blocks of ${baseUnit.title}. At its simplest level, every organization must understand what ${topicA1} is, how it is classified, and how it interacts with ${topicA2} to create measurable value and maintain compliance.`,
-        fieldOpsScenarioSummary: `Step 2 — Structural & Operational Mechanics: Under ${baseUnit.textbookReference}, ${topicA1} and ${topicA2} operate according to the core principle: ${baseUnit.statutoryOrFormulaAnchor}. Understanding the exact components (${topics.join('; ')}) prevents classification errors and ensures accurate decision-making.`,
-        boardroomScenarioSummary: `Step 3 — Academic & Statutory Synthesis: When answering NQF Level 5 assessments on ${topicA1}, define the concept precisely, state the governing rule (${baseUnit.statutoryOrFormulaAnchor}), use the memory structure (${baseUnit.acrosticMnemonic}), and demonstrate how each element functions within a South African enterprise.`,
+        streetScenarioSummary: `${topicA1} and ${topicA2} (${baseUnit.textbookReference}): Defines the formal classification, conceptual boundaries, and institutional structure of ${baseUnit.title}.`,
+        fieldOpsScenarioSummary: `Under ${baseUnit.textbookReference}, ${topicA1} and ${topicA2} are governed by: ${baseUnit.statutoryOrFormulaAnchor}. Core syllabus components: ${topics.join('; ')}.`,
+        boardroomScenarioSummary: `Prescribed NQF Level 5 study rule (${baseUnit.acrosticMnemonic}): ${baseUnit.statutoryOrFormulaAnchor}.`,
       });
 
       // Lesson B: Quantitative Formulas, Analytical Frameworks & Statutory Mechanics
@@ -59,19 +52,19 @@ function expandCatalogueToGranularLessons(
         unitId: `${baseUnit.unitId}_B`,
         unitNumber: `${mod.moduleNumber}.${chapNum}B`,
         title: `${topicB1}: Analytical Models, Statutes & Calculations`,
-        textbookReference: `${baseUnit.textbookReference} — Part B: Analytical Models & Statutory Rules`,
+        textbookReference: `${baseUnit.textbookReference}`,
         coreTopics: [
           topicB1,
           topicB2,
-          `Step-by-step derivation and mechanics of ${baseUnit.statutoryOrFormulaAnchor}`,
-          `Comparative analysis across ${topicB1} and ${topicB2}`,
-          `Precision verification and rule enforcement under ${baseUnit.textbookReference}`,
+          `Formula derivation and statutory mechanics of ${baseUnit.statutoryOrFormulaAnchor}`,
+          `Comparative matrix across ${topicB1} and ${topicB2}`,
+          `Compliance and calculation standards under ${baseUnit.textbookReference}`,
         ],
         statutoryOrFormulaAnchor: baseUnit.statutoryOrFormulaAnchor,
         acrosticMnemonic: baseUnit.acrosticMnemonic,
-        streetScenarioSummary: `Step 1 — Plain-English Rule Breakdown: ${topicB1} and ${topicB2} explain the exact rules, equations, or legal provisions (${baseUnit.statutoryOrFormulaAnchor}) that govern ${baseUnit.title}. Rather than guessing, managers use these structured rules to measure performance and verify compliance.`,
-        fieldOpsScenarioSummary: `Step 2 — Step-by-Step Formula & Statutory Execution: To apply ${baseUnit.statutoryOrFormulaAnchor} accurately, identify the required inputs for ${topicB1}, verify each variable or legal condition against ${topicB2}, and follow the sequence encoded by ${baseUnit.acrosticMnemonic}.`,
-        boardroomScenarioSummary: `Step 3 — Analytical Verification & Method Marks: In formal NQF Level 5 evaluations, always write out the full governing formula or statutory provision (${baseUnit.statutoryOrFormulaAnchor}) first, substitute or map the exact parameters of ${topicB1}, and interpret the resulting figure or legal conclusion clearly.`,
+        streetScenarioSummary: `${topicB1} and ${topicB2} (${baseUnit.textbookReference}): Establishes the quantitative equations, analytical models, and statutory provisions (${baseUnit.statutoryOrFormulaAnchor}) governing ${baseUnit.title}.`,
+        fieldOpsScenarioSummary: `Execution of ${baseUnit.statutoryOrFormulaAnchor} across ${topicB1} and ${topicB2} (${baseUnit.acrosticMnemonic}).`,
+        boardroomScenarioSummary: `Governing Formula & Statute (${baseUnit.textbookReference}): ${baseUnit.statutoryOrFormulaAnchor}.`,
       });
 
       // Lesson C: Applied Diagnostics, Comparative Synthesis & Exam Mastery
@@ -80,19 +73,19 @@ function expandCatalogueToGranularLessons(
         unitId: `${baseUnit.unitId}_C`,
         unitNumber: `${mod.moduleNumber}.${chapNum}C`,
         title: `${topicC1}: Comprehensive Synthesis & Exam Mastery`,
-        textbookReference: `${baseUnit.textbookReference} — Part C: Applied Synthesis & Assessment Rubric`,
+        textbookReference: `${baseUnit.textbookReference}`,
         coreTopics: [
           topicC1,
-          `End-to-end integration of ${topics.slice(0, 3).join(', ')}`,
-          `Identifying and correcting common conceptual and calculation errors in ${baseUnit.title}`,
+          `Integration of ${topics.slice(0, 3).join(', ')}`,
+          `Statutory and quantitative verification in ${baseUnit.title}`,
           `Comparative evaluation of ${topicC1} under ${baseUnit.statutoryOrFormulaAnchor}`,
-          `Structured academic writing (PEEL method) for ${baseUnit.unitNumber}`,
+          `Assessment rubric alignment for ${baseUnit.unitNumber}`,
         ],
         statutoryOrFormulaAnchor: baseUnit.statutoryOrFormulaAnchor,
         acrosticMnemonic: baseUnit.acrosticMnemonic,
-        streetScenarioSummary: `Step 1 — Plain-English Synthesis: ${topicC1} brings together the entire chapter on ${baseUnit.title}. Once you understand the individual definitions and rules, you must be able to look at an organization, diagnose whether ${topicC1} is working properly, and explain the cause-and-effect clearly.`,
-        fieldOpsScenarioSummary: `Step 2 — Diagnostic Evaluation & Error Prevention: Students and managers most often lose marks on ${topicC1} by confusing closely related terms within ${baseUnit.title} or omitting ${baseUnit.statutoryOrFormulaAnchor}. Using the structured checklist ${baseUnit.acrosticMnemonic} guarantees complete coverage.`,
-        boardroomScenarioSummary: `Step 3 — Full NQF Level 5 Mastery Standard: Combine ${topicC1} with ${baseUnit.statutoryOrFormulaAnchor} using the four-part PEEL structure: (1) Point — state the principle clearly; (2) Explain — unpack the textbook theory from ${baseUnit.textbookReference}; (3) Evidence — apply the formula or statute; (4) Link — conclude directly on the business outcome.`,
+        streetScenarioSummary: `${topicC1} (${baseUnit.textbookReference}): Integrates ${topics.join(', ')} under ${baseUnit.statutoryOrFormulaAnchor}.`,
+        fieldOpsScenarioSummary: `Analytical synthesis of ${topicC1} using ${baseUnit.acrosticMnemonic} and ${baseUnit.statutoryOrFormulaAnchor}.`,
+        boardroomScenarioSummary: `Core Statutory & Quantitative Anchor (${baseUnit.textbookReference}): ${baseUnit.statutoryOrFormulaAnchor}.`,
       });
     });
 

@@ -1399,257 +1399,175 @@ export default function App() {
         )}
 
         {/* =====================================================================
-            VIEW 3: COURSE CLASSROOM ('CLASSROOM')
+            VIEW 3: COURSE CLASSROOM ('CLASSROOM') — CLEAN STUDY MATERIAL ONLY!
+            Zero "Plain-English Foundation" filler, zero busy multi-widget clutter!
            ===================================================================== */}
         {mainSection === 'CLASSROOM' && (
-          <div className="space-y-3.5 pt-2">
-            <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-3 shadow-sm`}>
-              <div className="flex flex-wrap items-center gap-1.5 pr-10">
-                <select
-                  value={activeModule.moduleId}
-                  onChange={(e) => {
-                    const nextMod = visibleModules.find((m) => m.moduleId === e.target.value);
-                    if (nextMod) handleSelectUnit(nextMod.moduleId, nextMod.units[0].unitId);
-                  }}
-                  aria-label="Select Module"
-                  className={`${ui.wellBg} border ${ui.border} rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[190px] truncate`}
-                >
-                  {visibleModules.map((m) => {
-                    const mp = getModuleProgressPercent(m.moduleId);
-                    return (
+          <div className="max-w-3xl mx-auto space-y-3 pt-2">
+            {/* Clean Editorial Lesson Header */}
+            <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-2.5 shadow-sm`}>
+              <div className="flex flex-wrap items-center justify-between gap-2 pr-10">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select
+                    value={activeModule.moduleId}
+                    onChange={(e) => {
+                      const nextMod = visibleModules.find((m) => m.moduleId === e.target.value);
+                      if (nextMod) handleSelectUnit(nextMod.moduleId, nextMod.units[0].unitId);
+                    }}
+                    aria-label="Select Module"
+                    className={`${ui.wellBg} border ${ui.border} rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[180px] truncate`}
+                  >
+                    {visibleModules.map((m) => (
                       <option key={m.moduleId} value={m.moduleId}>
-                        M{m.moduleNumber} ({mp.pct}%): {m.title}
+                        M{m.moduleNumber}: {m.title}
                       </option>
-                    );
-                  })}
-                </select>
+                    ))}
+                  </select>
 
-                <select
-                  value={activeUnitSummary.unitId}
-                  onChange={(e) => handleSelectUnit(activeModule.moduleId, e.target.value)}
-                  aria-label="Select Lesson"
-                  className={`${ui.wellBg} border ${ui.border} rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[240px] truncate`}
-                >
-                  {activeModule.units.map((u) => (
-                    <option key={u.unitId} value={u.unitId}>
-                      {u.unitNumber}: {u.title}
-                    </option>
-                  ))}
-                </select>
+                  <select
+                    value={activeUnitSummary.unitId}
+                    onChange={(e) => handleSelectUnit(activeModule.moduleId, e.target.value)}
+                    aria-label="Select Lesson"
+                    className={`${ui.wellBg} border ${ui.border} rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[230px] truncate`}
+                  >
+                    {activeModule.units.map((u) => (
+                      <option key={u.unitId} value={u.unitId}>
+                        {u.unitNumber}: {u.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {currentApplicableBookChapter && (
+                  <button
+                    onClick={() =>
+                      handleOpenStandaloneBookChapter(
+                        currentApplicableBookChapter.book.bookId,
+                        currentApplicableBookChapter.chapterIdx,
+                        true,
+                        safeApplicableIdx
+                      )
+                    }
+                    className="px-3 py-1 rounded-lg bg-[#0E4D34] hover:bg-[#146C48] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Open Textbook</span>
+                  </button>
+                )}
               </div>
 
               <h1
                 style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                className="text-lg sm:text-xl font-bold leading-snug"
+                className="text-lg sm:text-2xl font-bold leading-snug"
               >
-                Lesson {fullUnit.unitNumber}: {fullUnit.title}
+                {fullUnit.unitNumber}: {fullUnit.title}
               </h1>
 
-              {/* 4 Compact Minimalist Lesson Tabs */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
-                {CLASS_TABS.map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => setActiveClassTab(t.id)}
-                    className={`py-1.5 px-2 rounded-lg text-[11px] font-bold text-center transition cursor-pointer truncate ${
-                      activeClassTab === t.id
-                        ? 'bg-[#0E4D34] text-white'
-                        : `${ui.wellBg} ${ui.muted}`
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+              {/* Governing Statutory Rule & Formula Bar */}
+              <div className={`p-3 rounded-lg ${ui.wellBg} border ${ui.border} text-xs font-mono`}>
+                <strong className={ui.accentBrassText}>Rule & Formula:</strong>{' '}
+                {activeUnitSummary.statutoryOrFormulaAnchor}
               </div>
             </div>
 
-            {activeClassTab === 'TAB_1_THE_CLASS' && (
-              <div className="space-y-3.5">
-                {currentApplicableBookChapter && (
-                  <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-2.5 shadow-sm`}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
-                          COMPANION BOOK ({safeApplicableIdx + 1} OF {applicableBookChapters.length} FOR {activeModule.code})
-                        </div>
-                        <h2
-                          style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                          className="text-sm sm:text-base font-bold truncate"
-                        >
-                          {currentApplicableBookChapter.book.title} — Ch.{' '}
-                          {currentApplicableBookChapter.chapterNumber}:{' '}
-                          {currentApplicableBookChapter.chapterTitle}
-                        </h2>
-                      </div>
-
-                      <button
-                        onClick={() =>
-                          handleOpenStandaloneBookChapter(
-                            currentApplicableBookChapter.book.bookId,
-                            currentApplicableBookChapter.chapterIdx,
-                            true,
-                            safeApplicableIdx
-                          )
-                        }
-                        className="px-3 py-1.5 rounded-lg bg-[#0E4D34] hover:bg-[#146C48] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
-                      >
-                        <BookOpen className="w-3.5 h-3.5" />
-                        <span>Read Chapter</span>
-                      </button>
+            {/* Prescribed Study Material Sections ONLY */}
+            <div className="space-y-3">
+              {fullUnit.textbookBlueprint.map((section, idx) => (
+                <div
+                  key={idx}
+                  className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 sm:p-5 space-y-3 shadow-sm`}
+                >
+                  <div className="space-y-1">
+                    <div className={`text-[10px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
+                      {section.textbookCitation}
                     </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {(() => {
-                        const chPct =
-                          chapterReadProgressMap[
-                            `${currentApplicableBookChapter.book.bookId}_CH_${currentApplicableBookChapter.chapterIdx}`
-                          ] || 0;
-                        const bkPct = getBookProgressPercent(
-                          currentApplicableBookChapter.book
-                        );
-                        return (
-                          <>
-                            <div className={`p-2 rounded-lg ${ui.wellBg} border ${ui.border} space-y-1`}>
-                              <div className="flex justify-between text-[10px] font-mono">
-                                <span className={ui.muted}>
-                                  Chapter {currentApplicableBookChapter.chapterNumber}
-                                </span>
-                                <span className={`${ui.accentEmeraldText} font-bold`}>{chPct}%</span>
-                              </div>
-                              <div className={`h-1 w-full rounded-full ${ui.cardBg} overflow-hidden`}>
-                                <div
-                                  className="h-full bg-[#0E4D34]"
-                                  style={{ width: `${chPct}%` }}
-                                />
-                              </div>
-                            </div>
-
-                            <div className={`p-2 rounded-lg ${ui.wellBg} border ${ui.border} space-y-1`}>
-                              <div className="flex justify-between text-[10px] font-mono">
-                                <span className={ui.muted}>
-                                  Book ({currentApplicableBookChapter.book.chapters.length} Ch)
-                                </span>
-                                <span className={`${ui.accentBrassText} font-bold`}>{bkPct}%</span>
-                              </div>
-                              <div className={`h-1 w-full rounded-full ${ui.cardBg} overflow-hidden`}>
-                                <div
-                                  className="h-full bg-[#B8731A]"
-                                  style={{ width: `${bkPct}%` }}
-                                />
-                              </div>
-                            </div>
-                          </>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                )}
-
-                <div className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-3 shadow-sm`}>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div className={`p-3.5 rounded-lg ${ui.wellBg} border ${ui.border} space-y-1`}>
-                      <div className={`text-[11px] font-mono font-bold uppercase ${ui.accentEmeraldText}`}>
-                        I. Core Definition
-                      </div>
-                      <p className="text-xs leading-relaxed">
-                        {activeUnitSummary.streetScenarioSummary}
-                      </p>
-                    </div>
-                    <div className={`p-3.5 rounded-lg ${ui.wellBg} border ${ui.border} space-y-1`}>
-                      <div className={`text-[11px] font-mono font-bold uppercase ${ui.accentBrassText}`}>
-                        II. Mechanics
-                      </div>
-                      <p className="text-xs leading-relaxed">
-                        {activeUnitSummary.fieldOpsScenarioSummary}
-                      </p>
-                    </div>
-                    <div className={`p-3.5 rounded-lg ${ui.wellBg} border ${ui.border} space-y-1`}>
-                      <div className={`text-[11px] font-mono font-bold uppercase ${ui.accentEmeraldText}`}>
-                        III. Application
-                      </div>
-                      <p className="text-xs leading-relaxed">
-                        {activeUnitSummary.boardroomScenarioSummary}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className={`p-3 rounded-lg ${ui.wellBg} border ${ui.border} text-xs font-mono`}>
-                    <strong className={ui.accentBrassText}>Rule & Formula:</strong>{' '}
-                    {activeUnitSummary.statutoryOrFormulaAnchor}
-                  </div>
-                </div>
-
-                <DualHostAudioPlayer
-                  unitTitle={`Lesson ${fullUnit.unitNumber}: ${fullUnit.title}`}
-                  script={fullUnit.audioPodcastScript}
-                />
-
-                {fullUnit.textbookBlueprint.map((section, idx) => (
-                  <div
-                    key={idx}
-                    className={`${ui.cardBg} border ${ui.border} rounded-xl p-4 space-y-2.5 shadow-sm`}
-                  >
-                    <h3
+                    <h2
                       style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                      className="text-base font-bold"
+                      className="text-base sm:text-lg font-bold"
                     >
                       {section.heading}
-                    </h3>
-                    <p className="text-xs sm:text-sm leading-relaxed">{section.corePrinciple}</p>
+                    </h2>
+                  </div>
 
-                    {section.keyTableOrComparison && (
-                      <div className={`overflow-x-auto rounded-lg border ${ui.border}`}>
-                        <table className="w-full text-left border-collapse text-xs">
-                          <thead>
-                            <tr className="bg-[#0C221A] text-[#E5A93C] border-b border-[#C88A2B]">
-                              {section.keyTableOrComparison.headers.map((h, hIdx) => (
-                                <th key={hIdx} className="p-2 font-bold">
-                                  {h}
-                                </th>
+                  <p className="text-xs sm:text-sm leading-relaxed">{section.corePrinciple}</p>
+
+                  {section.keyTableOrComparison && (
+                    <div className={`overflow-x-auto rounded-lg border ${ui.border}`}>
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-[#0C221A] text-[#E5A93C] border-b border-[#C88A2B]">
+                            {section.keyTableOrComparison.headers.map((h, hIdx) => (
+                              <th key={hIdx} className="p-2.5 font-bold">
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className={`divide-y ${ui.border}`}>
+                          {section.keyTableOrComparison.rows.map((row, rIdx) => (
+                            <tr key={rIdx}>
+                              {row.map((cell, cIdx) => (
+                                <td key={cIdx} className="p-2.5 align-top leading-relaxed">
+                                  {cell}
+                                </td>
                               ))}
                             </tr>
-                          </thead>
-                          <tbody className={`divide-y ${ui.border}`}>
-                            {section.keyTableOrComparison.rows.map((row, rIdx) => (
-                              <tr key={rIdx}>
-                                {row.map((cell, cIdx) => (
-                                  <td key={cIdx} className="p-2 align-top">
-                                    {cell}
-                                  </td>
-                                ))}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {section.formulaOrStatuteBox && (
+                    <div className={`p-3 rounded-lg ${ui.wellBg} border ${ui.border} space-y-1 text-xs font-mono`}>
+                      <div className={`font-bold ${ui.accentEmeraldText}`}>
+                        {section.formulaOrStatuteBox.title}
                       </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+                      <div className="font-bold">{section.formulaOrStatuteBox.expression}</div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
 
-            {activeClassTab === 'TAB_2_MEMORY_PALACE' && (
-              <MemoryPalaceCanvas
-                room={fullUnit.memoryPalace}
-                walkedLociIds={activeUnitProgress?.palaceWalkedLociIds || []}
-                onInspectLocus={handleInspectLocus}
-              />
-            )}
+            {/* Clean Prev / Next Lesson Footer Bar */}
+            <div className="flex items-center justify-between pt-1">
+              <button
+                onClick={() => {
+                  if (activeUnitIdx > 0) {
+                    handleSelectUnit(
+                      activeModule.moduleId,
+                      activeModule.units[activeUnitIdx - 1].unitId
+                    );
+                  }
+                }}
+                disabled={activeUnitIdx === 0}
+                className={`px-3.5 py-2 rounded-xl border ${ui.border} ${ui.cardBg} text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35`}
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Previous Lesson</span>
+              </button>
 
-            {activeClassTab === 'TAB_3_PRACTICE_LAB' && (
-              <InteractiveSimulators
-                defaultModuleId={activeModule.moduleId}
-                isDarkMode={isCarbon}
-              />
-            )}
+              <span className={`text-xs font-mono ${ui.muted}`}>
+                Lesson {activeUnitIdx + 1} of {activeModule.units.length}
+              </span>
 
-            {activeClassTab === 'TAB_4_EXPLAIN_IT' && (
-              <FeynmanVoiceExaminer
-                challenge={fullUnit.feynmanChallenge}
-                savedTranscript={activeUnitProgress?.feynmanTranscript}
-                onPassFeynman={handlePassFeynman}
-              />
-            )}
+              <button
+                onClick={() => {
+                  if (activeUnitIdx < activeModule.units.length - 1) {
+                    handleSelectUnit(
+                      activeModule.moduleId,
+                      activeModule.units[activeUnitIdx + 1].unitId
+                    );
+                  }
+                }}
+                disabled={activeUnitIdx >= activeModule.units.length - 1}
+                className="px-3.5 py-2 rounded-xl bg-[#0E4D34] text-[#FFFDF9] text-xs font-bold flex items-center gap-1 cursor-pointer shadow-sm disabled:opacity-35"
+              >
+                <span>Next Lesson</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
 

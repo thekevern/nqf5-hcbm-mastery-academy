@@ -504,31 +504,73 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
   const inlineFlow = buildInlineChapterFlow(activeChapter, currentBook);
 
-  // Build discrete ePub Pages (like Apple Books / Kindle) so each page has a balanced reading weight
+  // Build discrete ePub Pages (strictly sideways page-by-page with ZERO vertical scrolling!)
+  // Splits long paragraphs at sentence boundaries so every page fits cleanly within the viewport height.
   const paginatedPages = React.useMemo(() => {
+    const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 640;
+    const maxCharsPerPage = isSmallScreen
+      ? fontSize >= 21
+        ? 440
+        : fontSize <= 16
+        ? 720
+        : 580
+      : fontSize >= 21
+      ? 720
+      : fontSize <= 16
+      ? 1100
+      : 900;
+
+    // Split any over-long paragraph into sentence-aligned chunks so a single node never overflows a page
+    const normalizedFlow: InlineBookFlowNode[] = [];
+    inlineFlow.forEach((node) => {
+      if (
+        node.kind === 'PARAGRAPH' &&
+        node.text &&
+        node.text.length > maxCharsPerPage * 0.78
+      ) {
+        const sentences = node.text.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [node.text];
+        let chunk = '';
+        sentences.forEach((s) => {
+          if (chunk.length > 0 && chunk.length + s.length > maxCharsPerPage * 0.72) {
+            normalizedFlow.push({ ...node, text: chunk.trim() });
+            chunk = s;
+          } else {
+            chunk += s;
+          }
+        });
+        if (chunk.trim()) {
+          normalizedFlow.push({ ...node, text: chunk.trim() });
+        }
+      } else {
+        normalizedFlow.push(node);
+      }
+    });
+
     const pages: InlineBookFlowNode[][] = [];
     let currentBucket: InlineBookFlowNode[] = [];
     let currentWeight = 0;
-    const targetCharsPerPage = fontSize >= 22 ? 750 : fontSize <= 16 ? 1350 : 1050;
 
-    inlineFlow.forEach((node) => {
+    normalizedFlow.forEach((node) => {
       const nodeWeight =
         node.kind === 'IMAGE'
-          ? 520
+          ? maxCharsPerPage * 0.85
           : node.kind === 'HEADING'
-          ? 140
+          ? 120
           : node.kind === 'LINK'
-          ? 240
-          : (node.text?.length || 180);
+          ? 200
+          : (node.text?.length || 160);
 
       const lastInBucket = currentBucket[currentBucket.length - 1];
       const isLastOnlyHeading =
         currentBucket.length === 1 && lastInBucket && lastInBucket.kind === 'HEADING';
 
+      const maxItemsOnThisPage = pages.length === 0 ? 2 : isSmallScreen ? 2 : 3;
+
       if (
         currentBucket.length > 0 &&
         !isLastOnlyHeading &&
-        (currentWeight + nodeWeight > targetCharsPerPage || currentBucket.length >= 4)
+        (currentWeight + nodeWeight > maxCharsPerPage ||
+          currentBucket.length >= maxItemsOnThisPage)
       ) {
         pages.push(currentBucket);
         currentBucket = [node];
@@ -541,7 +583,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
     if (currentBucket.length > 0) {
       pages.push(currentBucket);
     }
-    return pages.length > 0 ? pages : [inlineFlow];
+    return pages.length > 0 ? pages : [normalizedFlow];
   }, [activeChapter, currentBook, fontSize]);
 
   const totalPagesInChapter = Math.max(1, paginatedPages.length);
@@ -1845,25 +1887,6 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
                   </>
                 )}
               </button>
-
-              <div className={`flex items-center gap-1 px-2 py-1 rounded-lg border ${t.border} ${t.surface}`}>
-                <button
-                  onClick={() => setPageLayoutMode('PAGED')}
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
-                    pageLayoutMode === 'PAGED' ? 'bg-[#0E4D34] text-white' : ''
-                  }`}
-                >
-                  Paged
-                </button>
-                <button
-                  onClick={() => setPageLayoutMode('SCROLL')}
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
-                    pageLayoutMode === 'SCROLL' ? 'bg-[#0E4D34] text-white' : ''
-                  }`}
-                >
-                  Scroll
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -2297,14 +2320,14 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             fontFamily: fontStackMap[fontFamily],
             fontSize: `${fontSize}px`,
             lineHeight,
-            WebkitOverflowScrolling: 'touch',
+            touchAction: 'pan-x',
           }}
-          className={`flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-hidden py-5 mx-auto w-full break-words select-text flex flex-col justify-between ${marginClass}`}
+          className={`flex-1 min-w-0 max-w-full h-full overflow-hidden py-4 mx-auto w-full break-words select-text flex flex-col justify-between ${marginClass}`}
         >
-          <div>
+          <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
             {/* Running Editorial Header inside Page */}
             <div
-              className={`flex items-center justify-between font-sans text-[11px] ${t.muted} pb-2.5 mb-4 border-b ${t.border}`}
+              className={`flex items-center justify-between font-sans text-[11px] ${t.muted} pb-2 mb-3 border-b ${t.border} shrink-0`}
             >
               <span className="truncate font-serif italic">
                 {currentBook.title} — Ch. {activeChapter.chapterNumber}: {activeChapter.title}
@@ -2312,9 +2335,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
 
               <div className="flex items-center gap-2 shrink-0 font-mono">
                 <span>
-                  {pageLayoutMode === 'PAGED'
-                    ? `Page ${safePageIdx + 1} of ${totalPagesInChapter}`
-                    : `~${estMinutesRemaining} min left`}
+                  Page {safePageIdx + 1} of {totalPagesInChapter}
                 </span>
                 <span>•</span>
                 <button
@@ -2330,13 +2351,13 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             </div>
 
             {safePageIdx === 0 && (
-              <div className={`pb-4 mb-5 border-b-2 ${t.border} space-y-1.5`}>
-                <div className={`text-xs font-mono font-bold uppercase tracking-wider ${t.accentText}`}>
+              <div className={`pb-3 mb-3 border-b-2 ${t.border} space-y-1 shrink-0`}>
+                <div className={`text-[11px] font-mono font-bold uppercase tracking-wider ${t.accentText}`}>
                   CHAPTER {activeChapter.chapterNumber} OF {currentBook.chapters.length}
                 </div>
                 <h1
                   style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
-                  className="text-xl sm:text-3xl font-bold leading-tight break-words"
+                  className="text-lg sm:text-2xl font-bold leading-tight break-words"
                 >
                   {activeChapter.title}
                 </h1>
@@ -2346,7 +2367,7 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
             {activeVideoEmbed && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className={`mb-5 p-3 rounded-2xl ${t.surface} border-2 border-[#0E4D34] space-y-2 font-sans shadow-lg`}
+                className={`mb-3 p-3 rounded-2xl ${t.surface} border-2 border-[#0E4D34] space-y-2 font-sans shadow-lg shrink-0`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold">Embedded Textbook Lecture Video</span>
@@ -2368,47 +2389,43 @@ export const EpubTextbookReader: React.FC<EpubTextbookReaderProps> = ({
               </div>
             )}
 
-            {/* Page Content: Discrete Page Nodes in PAGED Mode, or Full Flow in SCROLL Mode */}
-            <div className="pb-6">
-              {(pageLayoutMode === 'PAGED' ? currentPageNodes : inlineFlow).map((node, i) =>
-                renderFlowNode(node, i)
-              )}
+            {/* Strictly Sideways Paginated ePub Page Content (Zero vertical scrolling!) */}
+            <div className="flex-1 min-h-0 overflow-hidden">
+              {currentPageNodes.map((node, i) => renderFlowNode(node, i))}
             </div>
           </div>
 
-          {/* Bottom-of-Page Folio Navigation Bar inside the ePub Page (Like Apple Books / Kindle) */}
-          {pageLayoutMode === 'PAGED' && (
-            <div
-              className={`pt-3 mt-4 border-t ${t.border} flex items-center justify-between font-sans text-xs select-none`}
+          {/* Bottom-of-Page Sideways Page Turn Bar inside the ePub Page */}
+          <div
+            className={`pt-2.5 mt-2 border-t ${t.border} flex items-center justify-between font-sans text-xs select-none shrink-0`}
+          >
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handlePrevPage();
+              }}
+              disabled={safePageIdx === 0 && safeChapIdx === 0}
+              className={`px-3 py-1.5 rounded-lg border ${t.border} ${t.surface} font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35`}
             >
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handlePrevPage();
-                }}
-                disabled={safePageIdx === 0 && safeChapIdx === 0}
-                className={`px-3 py-1.5 rounded-lg border ${t.border} ${t.surface} font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35`}
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-                <span>Prev Page</span>
-              </button>
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Prev Page</span>
+            </button>
 
-              <span className={`font-mono text-[11px] font-bold ${t.muted}`}>
-                Page {safePageIdx + 1} of {totalPagesInChapter}
-              </span>
+            <span className={`font-mono text-[11px] font-bold ${t.muted}`}>
+              Page {safePageIdx + 1} of {totalPagesInChapter}
+            </span>
 
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleNextPage();
-                }}
-                className="px-3 py-1.5 rounded-lg bg-[#0E4D34] text-[#FFFDF9] font-bold flex items-center gap-1 cursor-pointer shadow-sm"
-              >
-                <span>Next Page</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleNextPage();
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#0E4D34] text-[#FFFDF9] font-bold flex items-center gap-1 cursor-pointer shadow-sm"
+            >
+              <span>Next Page</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         {/* DEDICATED RIGHT SCREEN-EDGE GESTURE STRIP (Drag on the right edge for Next Chapter) */}

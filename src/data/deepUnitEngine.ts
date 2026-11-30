@@ -28,29 +28,27 @@ function buildCompleteUnitFromSummary(
 
   // Lesson-specific comprehensive educational breakdown + Full Module Master Textbook Chapters
   const unitSpecificSection: TextbookBlueprintSection = {
-    heading: `Lesson ${summary.unitNumber} Comprehensive Study Guide: ${summary.title}`,
+    heading: `${summary.unitNumber} Prescribed Study Material: ${summary.title}`,
     textbookCitation: `${summary.textbookReference} — ${mod.primaryTextbooks[0]}`,
-    corePrinciple: `In Lesson ${summary.unitNumber} (${summary.title}), we examine the complete educational theory, statutory rules, and quantitative mechanics of ${summary.coreTopics.join(', ')}. ${summary.streetScenarioSummary} ${summary.fieldOpsScenarioSummary} ${summary.boardroomScenarioSummary}`,
+    corePrinciple: `${summary.title} (${summary.textbookReference}): Examines ${summary.coreTopics.join('; ')} under the governing principle: ${summary.statutoryOrFormulaAnchor}.`,
     keyTableOrComparison: {
       headers: [
-        'Core Concept / Pillar',
-        'Plain-English Explanation (Clear to Any Intellect)',
-        'Formal Textbook & Statutory Rule',
-        'Exam Rubric & Method-Mark Allocation',
+        'Syllabus Topic',
+        'Prescribed Textbook & Statutory Rule',
+        'Assessment Criteria',
       ],
       rows: summary.coreTopics.map((topic, idx) => [
         `${summary.unitNumber}.${idx + 1} ${topic}`,
-        `In simple terms, ${topic} explains how an organization structures, measures, and governs this stage of ${summary.title} so that cause and effect are transparent and predictable.`,
-        `Prescribed under ${summary.textbookReference}: Governs how a South African enterprise defines, calculates, and complies with ${topic} under ${summary.statutoryOrFormulaAnchor}.`,
-        `1. Define ${topic} clearly (1 mark) → 2. State the governing rule "${summary.statutoryOrFormulaAnchor}" (1 mark) → 3. Apply step-by-step using the PEEL structure (2 marks).`,
+        `${summary.textbookReference}: Governed by ${summary.statutoryOrFormulaAnchor}.`,
+        `Define ${topic}, state "${summary.statutoryOrFormulaAnchor}", and apply to the case parameters.`,
       ]),
     },
     formulaOrStatuteBox: {
-      title: `Lesson ${summary.unitNumber} Core Formula & Statutory Rule`,
+      title: `Governing Rule & Formula`,
       expression: summary.statutoryOrFormulaAnchor,
-      interpretation: `Memory Structure: ${summary.acrosticMnemonic}. Always write this exact rule or equation at the beginning of your assessment response to secure full method marks before substituting values or evaluating facts.`,
+      interpretation: `Acrostic: ${summary.acrosticMnemonic}`,
     },
-    examMarkRubricTip: `For a 10–15 mark assessment question on ${summary.title}, organize your answer around the core pillars (${summary.coreTopics.join(' | ')}), cite ${summary.textbookReference}, and state ${summary.statutoryOrFormulaAnchor} explicitly.`,
+    examMarkRubricTip: `${summary.textbookReference} • ${summary.statutoryOrFormulaAnchor}`,
   };
 
   const combinedTextbookBlueprint: TextbookBlueprintSection[] = [
@@ -175,23 +173,13 @@ function buildCompleteUnitFromSummary(
   const unitAudioIntro: DualHostAudioLine[] = [
     {
       speaker: 'HOST_A_PRAGMATIST',
-      speakerLabel: 'Lead Academic Instructor (Plain-English Clarity)',
-      text: `Welcome to Lesson ${summary.unitNumber}: ${summary.title}. Let us first understand this concept from first principles in clear, everyday language. ${summary.streetScenarioSummary}`,
+      speakerLabel: 'Academic Lecturer',
+      text: `Lesson ${summary.unitNumber}: ${summary.title}. ${summary.streetScenarioSummary}`,
     },
     {
       speaker: 'HOST_B_EXAMINER',
-      speakerLabel: 'Prof. Van Der Merwe (Senior NQF 5 Examiner)',
-      text: `In ${summary.textbookReference}, this lesson is structured around five essential academic pillars: ${summary.coreTopics.join('; ')}.`,
-    },
-    {
-      speaker: 'HOST_A_PRAGMATIST',
-      speakerLabel: 'Lead Academic Instructor (Plain-English Clarity)',
-      text: `Now let us examine how the mechanics work step by step. ${summary.fieldOpsScenarioSummary}`,
-    },
-    {
-      speaker: 'HOST_B_EXAMINER',
-      speakerLabel: 'Prof. Van Der Merwe (Senior NQF 5 Examiner)',
-      text: `And for your formal examination and assessment mastery: ${summary.boardroomScenarioSummary} Always state the governing rule: ${summary.statutoryOrFormulaAnchor}, which you can recall immediately using ${summary.acrosticMnemonic}.`,
+      speakerLabel: 'Prof. Van Der Merwe (NQF 5 Examiner)',
+      text: `Prescribed under ${summary.textbookReference}: ${summary.coreTopics.join('; ')}. Governing rule: ${summary.statutoryOrFormulaAnchor} (${summary.acrosticMnemonic}).`,
     },
     ...(moduleDeep ? moduleDeep.lectureAudio : []),
   ];

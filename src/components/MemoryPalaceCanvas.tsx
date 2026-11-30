@@ -386,60 +386,6 @@ export const MemoryPalaceCanvas: React.FC<MemoryPalaceCanvasProps> = ({
                       {selectedLocus.landmarkTitle}
                     </h4>
 
-                    <div className="grid grid-cols-3 gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
-                      <button
-                        onClick={() => setActiveScenarioTab('STREET')}
-                        className={`py-1.5 px-2 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
-                          activeScenarioTab === 'STREET'
-                            ? 'bg-indigo-500 text-white'
-                            : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        <Store className="w-3 h-3 shrink-0" />
-                        <span className="truncate">1. Plain English</span>
-                      </button>
-                      <button
-                        onClick={() => setActiveScenarioTab('FIELD_OPS')}
-                        className={`py-1.5 px-2 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
-                          activeScenarioTab === 'FIELD_OPS'
-                            ? 'bg-sky-500 text-slate-950'
-                            : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        <Wrench className="w-3 h-3 shrink-0" />
-                        <span className="truncate">2. Mechanics</span>
-                      </button>
-                      <button
-                        onClick={() => setActiveScenarioTab('BOARDROOM')}
-                        className={`py-1.5 px-2 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
-                          activeScenarioTab === 'BOARDROOM'
-                            ? 'bg-emerald-500 text-slate-950'
-                            : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        <Building2 className="w-3 h-3 shrink-0" />
-                        <span className="truncate">3. Exam Mastery</span>
-                      </button>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                      {activeScenarioTab === 'STREET' && (
-                        <p className="text-xs text-slate-200 leading-relaxed">
-                          {selectedLocus.streetStoryPlainEnglish}
-                        </p>
-                      )}
-                      {activeScenarioTab === 'FIELD_OPS' && (
-                        <p className="text-xs text-slate-200 leading-relaxed">
-                          {selectedLocus.fieldOpsAnalogStory}
-                        </p>
-                      )}
-                      {activeScenarioTab === 'BOARDROOM' && (
-                        <p className="text-xs text-slate-200 leading-relaxed">
-                          {selectedLocus.corporateBoardroomStory}
-                        </p>
-                      )}
-                    </div>
-
                     <div className="p-3 rounded-xl bg-slate-950 border border-emerald-500/30 space-y-1.5">
                       <div className="text-xs font-bold text-emerald-400">
                         Textbook Definition & Statutory Rule
